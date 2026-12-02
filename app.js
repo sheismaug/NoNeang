@@ -199,7 +199,22 @@ function vToday() {
           <div class="row">${fillTile('chicken', Math.min(100, t.p / pT * 100), '#FFC4A3', '#FFF1EA')}<div><div style="font-size:13px;font-weight:700">Protein <span class="mut" style="font-weight:500">${Math.round(t.p)}/${pT}</span></div><div class="small mut">${t.p >= pT ? 'ครบแล้ว ✓' : 'ขาด ' + Math.round(pT - t.p) + ' g'}</div></div></div>
           <div class="row">${fillTile('veg', Math.min(100, t.f / FIBER * 100), '#B7E0C2', '#F1F8F2')}<div><div style="font-size:13px;font-weight:700">Fiber <span class="mut" style="font-weight:500">${Math.round(t.f)}/${FIBER}</span></div><div class="small mut">${t.f >= FIBER ? 'ครบแล้ว ✓' : 'ขาด ' + Math.round(FIBER - t.f) + ' g'}</div></div></div>
         </div></div>
-      ${exRow()}</div>` + todayBody() + nav();
+      ${exRow()}</div>` + todayBody() + (over ? '' : kannCard(k, rem)) + nav();
+}
+
+/* KANN recipes that fit what is left today (kann.js is generated from KANN's library). Changes daily, skips dairy/cocoa. */
+function kannCard(k, rem) {
+  if (typeof KANN_RECIPES === 'undefined' || rem < 80) return '';
+  const fit = KANN_RECIPES.filter((r) => !r.a && r.k > 0 && r.k <= rem + 25);
+  if (!fit.length) return '';
+  const top = fit.slice().sort((a, b) => b.p / b.k - a.p / a.k).slice(0, 8);
+  let h = 7; for (const c of k) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const pick = []; for (let i = 0; i < Math.min(3, top.length); i++) pick.push(top[(h + i) % top.length]);
+  pick.sort((a, b) => a.k - b.k);
+  const r50 = (v) => Math.round(v / 50) * 50, r5 = (v) => Math.round(v / 5) * 5;
+  return `<div class="card" style="margin-top:14px;padding:14px 16px 8px">
+    <div class="row" style="justify-content:space-between;align-items:baseline;gap:8px"><b style="font-size:16px">เหลือ ~${fmt(r50(rem))} kcal ทำอะไรกินดี</b><span class="small mut" style="white-space:nowrap">จาก KANN</span></div>
+    <div style="margin-top:6px">${pick.map((r, i) => `<button data-act="openKann" style="width:100%;border:none;background:none;padding:9px 0;display:flex;align-items:center;gap:12px;text-align:left;${i ? 'border-top:1px solid #F2EEE6' : ''}"><span class="ic" style="width:40px;height:40px;border-radius:14px;background:#FFF3B0;font-size:21px;flex-shrink:0">${esc(r.e)}</span><span style="flex:1;min-width:0"><b style="display:block;font-size:15px">${esc(r.n)}</b><span class="small mut">${fmt(r50(r.k))} kcal · โปรตีน ${r5(r.p)} g${r.min ? ' · ' + r.min + ' นาที' : ''}</span></span>${chev('r', 16)}</button>`).join('')}</div></div>`;
 }
 
 function vSuggest() {
@@ -1400,6 +1415,7 @@ const A = {
   overlay: (el, ev) => { if (ev.target === el) closeSheet(); },
   noop: () => {},
   sheet: (el) => { const t = el.dataset.type; const sh = { type: t, id: el.dataset.id }; if (t === 'watch') sh.date = todayKey(); openSheet(sh); },
+  openKann: () => { window.open(KANN_URL, '_blank', 'noopener'); },
   logMeal: (el) => { const m = mealFoods().find((x) => x.id === el.dataset.id); const e = addEntry(m); if (e) afterLog([e]); },
   quickLog: (el) => { const f = foodById(el.dataset.id); if (f.kind === 'sized') return openSheet({ type: 'size', id: f.id }); const e = addEntry(f); if (e) afterLog([e]); },
   sizeSheet: (el) => openSheet({ type: 'size', id: el.dataset.id, fromPick: S.view === 'pick' }),
