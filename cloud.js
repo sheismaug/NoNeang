@@ -54,7 +54,8 @@ const Cloud = {
       const profile = { sex: pf.sex || null, height: pf.height || null, startWeight: pf.startWeight || null, goalWeight: pf.goalWeight || null, startDate: pf.startDate || null, activity: pf.activity || pf.act || null };
       let energy = null; try { energy = { bmr: Math.round(bmr(pf)), formula: Math.round(baseTDEE(pf)), real: typeof realTDEE === 'function' ? realTDEE() : null, age: ageOf(pf.birth) }; } catch (e) {}
       let cycle = null; try { cycle = { periods: periodSpans().filter((x) => x.start >= from).map((x) => ({ s: x.start, e: x.end })), next: periodNext() }; } catch (e) {}
-      return { v: 7, days, body, meals, ex, exGoal: db.exGoal || null, profile, energy, cycle };
+      const skin = (db.skin || []).filter((x) => x.date >= from && x.date <= k).sort((a, b) => a.date.localeCompare(b.date)).map((x) => ({ d: x.date, a: x.area, c: x.count }));
+      return { v: 8, days, body, meals, ex, exGoal: db.exGoal || null, profile, energy, cycle, skin };
     } catch (e) { return null; }
   },
   queue() {
