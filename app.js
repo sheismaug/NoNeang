@@ -1123,16 +1123,20 @@ function todayBody() {
 }
 
 /* ---- skin log (acne): date + where + how many, synced in hist.skin for the weekly summary ---- */
-const SKIN_AREA = { fh: 'หน้าผาก', ck: 'แก้ม', jw: 'คาง-กราม', ot: 'อื่นๆ' };
+const SKIN_AREA = { fh: 'หน้าผาก', ck: 'แก้ม', jw: 'คาง/กราม', ot: 'ที่อื่น' };
 const SKIN_N = { 1: '1 เม็ด', 2: '2-3 เม็ด', 4: 'เยอะ' };
+function skinFace(area, on) {
+  const Y = '#FFD000', L = on ? '#1F1F1F' : '#9A9A9A';
+  const z = { fh: `<path d="M9 11.5c1.5-4 4.3-6 7-6s5.5 2 7 6z" fill="${Y}"/>`, ck: `<circle cx="10.6" cy="18" r="2.6" fill="${Y}"/><circle cx="21.4" cy="18" r="2.6" fill="${Y}"/>`, jw: `<path d="M9.6 21.5c1.4 4.4 3.8 6.5 6.4 6.5s5-2.1 6.4-6.5c-2 1.3-4.2 2-6.4 2s-4.4-.7-6.4-2z" fill="${Y}"/>` }[area] || '';
+  if (area === 'ot') return `<svg width="38" height="38" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="11" fill="${on ? Y : 'none'}" stroke="${L}" stroke-width="2"/><path d="M16 11v10M11 16h10" stroke="${L}" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+  return `<svg width="38" height="38" viewBox="0 0 32 32" aria-hidden="true">${on ? z : ''}<path d="M16 4.5c-5.6 0-9 4.6-9 11.2 0 7.3 4.3 12.8 9 12.8s9-5.5 9-12.8c0-6.6-3.4-11.2-9-11.2z" fill="none" stroke="${L}" stroke-width="2"/><circle cx="12.6" cy="15" r="1.1" fill="${L}"/><circle cx="19.4" cy="15" r="1.1" fill="${L}"/></svg>`;
+}
+/* one tap per area: none → 1 → 2-3 → เยอะ → none */
 function skinRow() {
   const k = todayKey(); const on = (db.skin || []).filter((x) => x.date === k);
-  const chip = (act, v, label) => `<button data-act="${act}" data-v="${v}" style="height:36px;border-radius:18px;border:1.5px solid #E8E2D0;background:#fff;padding:0 12px;font-size:13.5px;font-weight:600;white-space:nowrap">${label}</button>`;
-  const wrap = (label, inner) => `<div class="row" style="margin:10px 16px 0;gap:8px;flex-wrap:wrap;align-items:center"><span style="font-size:13px;font-weight:700;white-space:nowrap">${label}</span>${inner}</div>`;
-  if (S.skinStep === 'area') return wrap('ขึ้นตรงไหน', Object.entries(SKIN_AREA).map(([v, l]) => chip('skinArea', v, l)).join('') + `<button data-act="skinCancel" style="border:none;background:none;padding:0 4px;font-size:13px;color:#8A8A8A;text-decoration:underline">ยกเลิก</button>`);
-  if (S.skinStep === 'count') return wrap(esc(SKIN_AREA[S.skinArea] || '') + ' กี่เม็ด', Object.entries(SKIN_N).map(([v, l]) => chip('skinCount', v, l)).join('') + `<button data-act="skinCancel" style="border:none;background:none;padding:0 4px;font-size:13px;color:#8A8A8A;text-decoration:underline">ยกเลิก</button>`);
-  const pills = on.map((x) => `<button data-act="skinDel" data-id="${x.id}" aria-label="ลบ ${esc(SKIN_AREA[x.area] || '')}" style="height:34px;border-radius:17px;border:none;background:var(--g);padding:0 10px 0 12px;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:6px">${esc(SKIN_AREA[x.area] || '')} · ${esc(SKIN_N[x.count] || '')}<span style="color:#8A8A8A">✕</span></button>`).join('');
-  return wrap('ผิววันนี้', pills + `<button data-act="skinOpen" style="height:34px;border-radius:17px;border:1.5px solid #E8E2D0;background:#fff;padding:0 12px;font-size:13px;font-weight:600">＋ สิวขึ้น</button>`);
+  const btn = ([v, l]) => { const e = on.find((x) => x.area === v); return `<button data-act="skinTap" data-v="${v}" aria-label="${l}${e ? ' ' + SKIN_N[e.count] : ''}" style="flex:1;min-width:0;border:none;border-radius:18px;padding:8px 2px 6px;background:${e ? '#FFF3B0' : 'transparent'};display:flex;flex-direction:column;align-items:center;gap:3px;position:relative">${skinFace(v, !!e)}<span style="font-size:12px;font-weight:${e ? 700 : 500};color:${e ? '#1F1F1F' : '#8A8A8A'};white-space:nowrap">${l}</span>${e ? `<span style="position:absolute;top:2px;right:6px;background:#1F1F1F;color:#fff;border-radius:9px;font-size:10px;font-weight:700;padding:1px 6px">${e.count === 1 ? '1' : e.count === 2 ? '2-3' : 'เยอะ'}</span>` : ''}</button>`; };
+  return `<div class="card" style="margin-top:10px;padding:10px 12px 8px"><div class="row" style="justify-content:space-between;align-items:baseline;padding:0 4px"><b style="font-size:14px">สิววันนี้</b><span class="small mut">${on.length ? 'แตะซ้ำเพื่อเพิ่ม · แตะจนหายเพื่อลบ' : 'มีสิวขึ้น แตะตรงที่ขึ้น'}</span></div>
+    <div class="row" style="gap:4px;margin-top:6px">${Object.entries(SKIN_AREA).map(btn).join('')}</div></div>`;
 }
 
 /* ---- exercise (v8) ---- */
@@ -1428,11 +1432,10 @@ const A = {
   overlay: (el, ev) => { if (ev.target === el) closeSheet(); },
   noop: () => {},
   sheet: (el) => { const t = el.dataset.type; const sh = { type: t, id: el.dataset.id }; if (t === 'watch') sh.date = todayKey(); openSheet(sh); },
-  skinOpen: () => { S.skinStep = 'area'; render(); },
-  skinArea: (el) => { S.skinArea = el.dataset.v; S.skinStep = 'count'; render(); },
-  skinCount: (el) => { db.skin = db.skin || []; db.skin.push({ id: uid(), date: todayKey(), area: S.skinArea, count: +el.dataset.v, createdAt: new Date().toISOString() }); S.skinStep = null; save(); render(); toast('จดไว้แล้ว วันจันทร์จะดูให้ว่าตรงกับอะไร'); },
-  skinCancel: () => { S.skinStep = null; render(); },
-  skinDel: (el) => { db.skin = (db.skin || []).filter((x) => x.id !== el.dataset.id); save(); render(); },
+  skinTap: (el) => { const k = todayKey(); const v = el.dataset.v; db.skin = db.skin || []; const e = db.skin.find((x) => x.date === k && x.area === v);
+    if (!e) db.skin.push({ id: uid(), date: k, area: v, count: 1, createdAt: new Date().toISOString() });
+    else if (e.count < 4) e.count = e.count === 1 ? 2 : 4; else db.skin = db.skin.filter((x) => x !== e);
+    save(); render(); },
   openKann: () => { window.open(KANN_URL, '_blank', 'noopener'); },
   logMeal: (el) => { const m = mealFoods().find((x) => x.id === el.dataset.id); const e = addEntry(m); if (e) afterLog([e]); },
   quickLog: (el) => { const f = foodById(el.dataset.id); if (f.kind === 'sized') return openSheet({ type: 'size', id: f.id }); const e = addEntry(f); if (e) afterLog([e]); },
