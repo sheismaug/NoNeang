@@ -33,7 +33,7 @@ const Store = {
   save(d) { d.updatedAt = new Date().toISOString(); try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { toast('บันทึกลงเครื่องไม่ได้ (พื้นที่เต็มหรือโหมดส่วนตัว)'); } if ((typeof Cloud !== 'undefined')) Cloud.queue(); }
 };
 let db = Store.load();
-if (db) { db.rewards = db.rewards || []; db.seenRecap = db.seenRecap || {}; db.plates = db.plates || []; db.periodEnds = db.periodEnds || {}; db.workouts = db.workouts || []; if (!db.fixUnitsV1) { (db.foods || []).forEach((f) => { if (f.kind === 'sized' && f.per100 && f.def === 100 && f.userId && f.sizes && f.sizes[0] && f.sizes[0][1] === 'ครึ่ง') { f.kind = 'item'; f.unit = 'หน่วย'; f.n = { ...f.per100 }; delete f.per100; delete f.sizes; delete f.def; } }); db.fixUnitsV1 = true; window.__fixSave = true; } db.exPrefs = db.exPrefs || { walkMin: 30, incline: 10, speed: 4.5 }; db.exGoal = db.exGoal || { weight: 3, walk: 180 }; if (db.profile && !db.profile.flatGoal) db.profile.flatGoal = 1500; const mk = db.foods.find((f) => f.id === 'milk'); if (mk && !mk.group) mk.group = 'นมโปรตีน'; }
+if (db) { db.skin = db.skin || []; db.rewards = db.rewards || []; db.seenRecap = db.seenRecap || {}; db.plates = db.plates || []; db.periodEnds = db.periodEnds || {}; db.workouts = db.workouts || []; if (!db.fixUnitsV1) { (db.foods || []).forEach((f) => { if (f.kind === 'sized' && f.per100 && f.def === 100 && f.userId && f.sizes && f.sizes[0] && f.sizes[0][1] === 'ครึ่ง') { f.kind = 'item'; f.unit = 'หน่วย'; f.n = { ...f.per100 }; delete f.per100; delete f.sizes; delete f.def; } }); db.fixUnitsV1 = true; window.__fixSave = true; } db.exPrefs = db.exPrefs || { walkMin: 30, incline: 10, speed: 4.5 }; db.exGoal = db.exGoal || { weight: 3, walk: 180 }; if (db.profile && !db.profile.flatGoal) db.profile.flatGoal = 1500; const mk = db.foods.find((f) => f.id === 'milk'); if (mk && !mk.group) mk.group = 'นมโปรตีน'; }
 const save = () => Store.save(db);
 
 /* ================= calculations ================= */
@@ -1119,7 +1119,24 @@ function todayBody() {
     ${(() => { const hp = homePlates(slot); return `<div class="hscroll" style="margin:10px 0 0;padding:0 16px 4px;display:grid;grid-auto-flow:column;grid-auto-columns:${hp.length > 3 ? 'calc((100% - 52px) / 3.25)' : 'calc((100% - 52px) / 3)'};gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-left:16px">${hp.map(plateCard).join('')}</div>`; })()}
     <button data-act="openBuild" style="margin:12px 16px 0;width:calc(100% - 32px);height:54px;border:none;border-radius:27px;background:#fff;box-shadow:0 6px 18px rgba(31,31,31,.08);display:flex;align-items:center;gap:10px;padding:0 8px 0 18px;color:#8A8A8A;font-size:15px;text-align:left"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F1F1F" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><span style="flex:1">ไม่ใช่จานพวกนี้? ค้นหา / ประกอบจาน</span><span class="ic" style="width:40px;height:40px;border-radius:20px;background:var(--y);font-size:22px;font-weight:700;color:var(--ink)">+</span></button>
     <div class="row" style="margin:10px 16px 0;gap:8px"><button data-act="openLog" data-date="${k}" style="flex:1;min-width:0;border:none;background:var(--g);border-radius:22px;min-height:48px;padding:0 14px;display:flex;align-items:center;gap:8px;text-align:left"><span style="flex:1;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${cnt ? 'กินแล้ว ' + cnt + ' ครั้ง · ' + fmt(t.k) : 'ยังไม่ได้บันทึกวันนี้'}</span>${chev('r', 16)}</button>
-      <button data-act="askOpen" style="flex-shrink:0;border:none;background:#FBEAE2;border-radius:22px;min-height:48px;padding:0 14px 0 8px;display:flex;align-items:center;gap:6px;box-shadow:0 3px 0 #F0C6B4"><span class="ic" style="width:32px;height:32px;border-radius:16px;background:#fff">${ASK_IC}</span><b style="font-size:14px;color:#A8502F">ถาม Claude</b></button></div>` + finishDayCard();
+      <button data-act="askOpen" style="flex-shrink:0;border:none;background:#FBEAE2;border-radius:22px;min-height:48px;padding:0 14px 0 8px;display:flex;align-items:center;gap:6px;box-shadow:0 3px 0 #F0C6B4"><span class="ic" style="width:32px;height:32px;border-radius:16px;background:#fff">${ASK_IC}</span><b style="font-size:14px;color:#A8502F">ถาม Claude</b></button></div>` + skinRow() + finishDayCard();
+}
+
+/* ---- skin log (acne): date + where + how many, synced in hist.skin for the weekly summary ---- */
+const SKIN_AREA = { fh: 'หน้าผาก', ck: 'แก้ม', jw: 'คาง/กราม', ot: 'ที่อื่น' };
+const SKIN_N = { 1: '1 เม็ด', 2: '2-3 เม็ด', 4: 'เยอะ' };
+function skinFace(area, on) {
+  const Y = '#FFD000', L = on ? '#1F1F1F' : '#9A9A9A';
+  const z = { fh: `<path d="M9 11.5c1.5-4 4.3-6 7-6s5.5 2 7 6z" fill="${Y}"/>`, ck: `<circle cx="10.6" cy="18" r="2.6" fill="${Y}"/><circle cx="21.4" cy="18" r="2.6" fill="${Y}"/>`, jw: `<path d="M9.6 21.5c1.4 4.4 3.8 6.5 6.4 6.5s5-2.1 6.4-6.5c-2 1.3-4.2 2-6.4 2s-4.4-.7-6.4-2z" fill="${Y}"/>` }[area] || '';
+  if (area === 'ot') return `<svg width="38" height="38" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="11" fill="${on ? Y : 'none'}" stroke="${L}" stroke-width="2"/><path d="M16 11v10M11 16h10" stroke="${L}" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+  return `<svg width="38" height="38" viewBox="0 0 32 32" aria-hidden="true">${on ? z : ''}<path d="M16 4.5c-5.6 0-9 4.6-9 11.2 0 7.3 4.3 12.8 9 12.8s9-5.5 9-12.8c0-6.6-3.4-11.2-9-11.2z" fill="none" stroke="${L}" stroke-width="2"/><circle cx="12.6" cy="15" r="1.1" fill="${L}"/><circle cx="19.4" cy="15" r="1.1" fill="${L}"/></svg>`;
+}
+/* one tap per area: none → 1 → 2-3 → เยอะ → none */
+function skinRow() {
+  const k = todayKey(); const on = (db.skin || []).filter((x) => x.date === k);
+  const btn = ([v, l]) => { const e = on.find((x) => x.area === v); return `<button data-act="skinTap" data-v="${v}" aria-label="${l}${e ? ' ' + SKIN_N[e.count] : ''}" style="flex:1;min-width:0;border:none;border-radius:18px;padding:8px 2px 6px;background:${e ? '#FFF3B0' : 'transparent'};display:flex;flex-direction:column;align-items:center;gap:3px;position:relative">${skinFace(v, !!e)}<span style="font-size:12px;font-weight:${e ? 700 : 500};color:${e ? '#1F1F1F' : '#8A8A8A'};white-space:nowrap">${l}</span>${e ? `<span style="position:absolute;top:2px;right:6px;background:#1F1F1F;color:#fff;border-radius:9px;font-size:10px;font-weight:700;padding:1px 6px">${e.count === 1 ? '1' : e.count === 2 ? '2-3' : 'เยอะ'}</span>` : ''}</button>`; };
+  return `<div class="card" style="margin-top:10px;padding:10px 12px 8px"><div class="row" style="justify-content:space-between;align-items:baseline;padding:0 4px"><b style="font-size:14px">สิววันนี้</b><span class="small mut">${on.length ? 'แตะซ้ำเพื่อเพิ่ม · แตะจนหายเพื่อลบ' : 'มีสิวขึ้น แตะตรงที่ขึ้น'}</span></div>
+    <div class="row" style="gap:4px;margin-top:6px">${Object.entries(SKIN_AREA).map(btn).join('')}</div></div>`;
 }
 
 /* ---- exercise (v8) ---- */
@@ -1415,6 +1432,10 @@ const A = {
   overlay: (el, ev) => { if (ev.target === el) closeSheet(); },
   noop: () => {},
   sheet: (el) => { const t = el.dataset.type; const sh = { type: t, id: el.dataset.id }; if (t === 'watch') sh.date = todayKey(); openSheet(sh); },
+  skinTap: (el) => { const k = todayKey(); const v = el.dataset.v; db.skin = db.skin || []; const e = db.skin.find((x) => x.date === k && x.area === v);
+    if (!e) db.skin.push({ id: uid(), date: k, area: v, count: 1, createdAt: new Date().toISOString() });
+    else if (e.count < 4) e.count = e.count === 1 ? 2 : 4; else db.skin = db.skin.filter((x) => x !== e);
+    save(); render(); },
   openKann: () => { window.open(KANN_URL, '_blank', 'noopener'); },
   logMeal: (el) => { const m = mealFoods().find((x) => x.id === el.dataset.id); const e = addEntry(m); if (e) afterLog([e]); },
   quickLog: (el) => { const f = foodById(el.dataset.id); if (f.kind === 'sized') return openSheet({ type: 'size', id: f.id }); const e = addEntry(f); if (e) afterLog([e]); },
