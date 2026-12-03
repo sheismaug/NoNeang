@@ -839,7 +839,7 @@ function coachShiftCard() {
 /* weekly plan written by Claude on Mondays (noneang_coach table) */
 function coachWeekRow() {
   if (!COACH || COACH.week !== mondayOf(todayKey())) return '';
-  return `<button data-act="sheet" data-type="coachWeek" class="card" style="border:none;width:calc(100% - 32px);display:flex;align-items:center;gap:12px;text-align:left">${mascot('proud', 40)}<span style="flex:1;min-width:0"><span class="small mut" style="font-weight:700">แผนโค้ชสัปดาห์นี้</span><b style="display:block;font-size:15px;line-height:1.4">${esc(COACH.title || '')}</b>${(() => { const k = todayKey(); const g = goalOf(k) - (breakOn(k) ? BREAK_ADD : 0); const pl = planOf(k); return g !== pl ? `<span class="small mut" style="display:block;margin-top:2px">งบวันนี้ปรับเป็น <b style="color:var(--ink)">${fmt(g)}</b> จากแผน ${fmt(pl)} ตามที่กินจริง</span>` : ''; })()}</span>›</button>`;
+  return `<button data-act="sheet" data-type="coachWeek" class="card" style="border:none;width:calc(100% - 32px);display:flex;align-items:center;gap:12px;text-align:left"><span style="flex:1;min-width:0"><b style="display:block;font-size:15px">งบ kcal แต่ละวันของสัปดาห์นี้</b>${(() => { const k = todayKey(); const g = goalOf(k) - (breakOn(k) ? BREAK_ADD : 0); const pl = planOf(k); return `<span class="small mut" style="display:block;margin-top:2px">${g !== pl ? `วันนี้ปรับเป็น ${fmt(g)} จาก ${fmt(pl)} ตามที่กินจริง` : 'ปรับให้ทุกวันตามที่กินจริง'}</span>`; })()}</span>›</button>`;
 }
 function adjNote() {
   const a = weekAdj(); if (!a || !a.past || Math.abs(a.diff) < 30) return '';
@@ -856,11 +856,8 @@ function coachWeekSheet(wrap, closeBtn) {
   const mx = Math.max(...ds.map(val)); const tot = ds.reduce((a, d) => a + val(d), 0); const note = adjNote();
   const bar = (d, i) => { const st = shiftType(d); const g = val(d); const ate = d < t0 && entriesOn(d).length; const cd = coachDay(d) || {}; return `<div style="flex:1;text-align:center;display:flex;flex-direction:column;gap:4px;align-items:center;min-width:0"><span style="font-size:11px;font-weight:700;color:${d === todayKey() ? '#1F1F1F' : '#8A8A85'}">${TH[i]}</span><span style="width:100%;height:${Math.round(56 + 34 * g / mx)}px;border-radius:14px;background:${st ? '#ECE9FC' : '#FFF6CF'};${d === todayKey() ? 'box-shadow:inset 0 0 0 2px #1F1F1F;' : ''}display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;padding-bottom:6px;box-sizing:border-box">${cd.train ? svgI('dumbbell', 14) : ''}<b style="font-size:11.5px;${ate ? 'color:#8A8A85' : ''}">${fmt(g)}</b></span><span style="font-size:10px;color:#8A8A85;white-space:nowrap">${ate ? 'กินจริง' : st || ''}</span></div>`; };
   const num = (n) => `<span class="ic" style="width:24px;height:24px;border-radius:12px;background:#FFD000;font-size:12px;font-weight:700;flex-shrink:0">${n}</span>`;
-  return wrap(`${hlCss}<div class="row" style="gap:12px">${mascot('proud', 54)}<span style="flex:1;min-width:0"><span class="small mut" style="font-weight:700">แผนโค้ช · ${thDate(mon)} – ${thDate(addDays(mon, 6))}</span><b style="font-size:19px;display:block;line-height:1.35">${P.titleHtml || esc(P.title || '')}</b></span>${closeBtn}</div>
-    ${(P.recap || []).length ? cBox(`${cSec('สัปดาห์ที่แล้วเจออะไร')}<div style="display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.6">${P.recap.map((x) => `<div class="row" style="gap:8px;align-items:flex-start">${iconBox(x.ic || 'flame', 14, 26)}<span style="flex:1">${x.t}</span></div>`).join('')}</div>`) : ''}
-    ${cBox(`<div class="row"><span style="flex:1">${cSec('งบแต่ละวัน · อัปเดตทุกวันตามที่กินจริง')}</span><span class="small mut">รวม ${fmt(tot)}</span></div>${note ? `<div style="background:#FFFBEB;border-radius:14px;padding:9px 12px;font-size:13.5px;line-height:1.55">${note}</div>` : ''}<div class="row" style="gap:5px;align-items:flex-end">${ds.map(bar).join('')}</div>${P.budgetNote && !note ? `<div class="small mut" style="line-height:1.55">${esc(P.budgetNote)}</div>` : ''}`)}
-    ${(P.rules || []).length ? cBox(`${cSec(P.rules.length + ' กติกาของสัปดาห์นี้')}<div style="display:flex;flex-direction:column;gap:10px;font-size:14px;line-height:1.55">${P.rules.map((x, i) => `<div class="row" style="gap:10px;align-items:flex-start">${num(i + 1)}<span style="flex:1"><b>${esc(x.t)}</b> ${esc(x.d || '')}</span></div>`).join('')}</div>`) : ''}
-    ${P.goal ? cBox(`${cSec('เป้าเล็กๆ ท้าทายตัวเอง')}<div class="row" style="gap:10px">${iconBox(P.goal.ic || 'veg', 20, 38)}<span style="flex:1;font-size:14px;line-height:1.5">${esc(P.goal.t)}${P.goal.d ? '<br><span class="small mut">' + esc(P.goal.d) + '</span>' : ''}</span></div>`, 'none', '#FFFBEB') : ''}
+  return wrap(`<div class="row" style="gap:12px"><span style="flex:1;min-width:0"><span class="small mut" style="font-weight:700">${thDate(mon)} – ${thDate(addDays(mon, 6))}</span><b style="font-size:19px;display:block;line-height:1.35">งบ kcal แต่ละวัน</b></span>${closeBtn}</div>
+    ${cBox(`<div class="row"><span style="flex:1">${cSec('อัปเดตทุกวันตามที่กินจริง')}</span><span class="small mut">รวม ${fmt(tot)}</span></div>${note ? `<div style="background:#FFFBEB;border-radius:14px;padding:9px 12px;font-size:13.5px;line-height:1.55">${note}</div>` : ''}<div class="row" style="gap:5px;align-items:flex-end">${ds.map(bar).join('')}</div>`)}
     <button class="btn" data-act="close">โอเค</button>`);
 }
 
@@ -1942,7 +1939,7 @@ else {
 render();
 if (window.__fixSave) setTimeout(() => { try { save(); } catch (e) {} }, 300);
 if ((typeof Cloud !== 'undefined')) Cloud.init();
-const APP_VER = 'v52';
+const APP_VER = 'v53';
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   const had = !!navigator.serviceWorker.controller; let reloaded = false;
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
