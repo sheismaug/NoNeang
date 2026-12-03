@@ -37,4 +37,5 @@ const KANN_RECIPES = [{"id":"top_steamed_pumpkin","n":"ฟักทองบด"
 {"id":"meal_eggwhite_wrap","n":"แรปไข่ขาวอกไก่ซอสโยเกิร์ต","e":"🥙","g":"meal","k":377,"p":65,"min":15,"a":true},
 {"id":"carb_pumpkin_ginger_pancake","n":"แพนเค้กฟักทองขิงอบเชย","e":"🎃","g":"carb","k":387,"p":34.8,"min":12,"a":true},
 {"id":"cheese_cottage_oat_pancake","n":"แพนเค้กโอ๊ต Cottage cheese","e":"🥞","g":"carb","k":416,"p":35.8,"min":15,"a":true},
-{"id":"meal_light_tomyum","n":"ต้มยำกุ้งน้ำข้นเส้นโปรตีน","e":"🍲","g":"meal","k":434,"p":52.2,"min":12,"a":false}];
+{"id":"meal_light_tomyum","n":"ต้มยำกุ้งน้ำข้นเส้นโปรตีน","e":"🍲","g":"meal","k":434,"p":52.2,"min":12,"a":false},
+{"id":"meal_creamy_malatang","n":"หม่าล่าครีมเต้าหู้เนยถั่ว","e":"🌶️","g":"meal","k":466,"p":49.9,"min":12,"a":false}];
