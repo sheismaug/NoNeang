@@ -366,6 +366,7 @@ function vLog() {
     <div class="row" style="margin:14px 20px 0;justify-content:space-between"><span class="mut">รวม <b style="color:var(--ink);font-size:18px">${fmt(t.k)}</b> / ${fmt(goal)} kcal${entriesOn(k).length ? '<span class="small" style="display:block;font-size:11px">กดค้างที่รายการแล้วลาก เพื่อย้ายมื้อ</span>' : ''}</span>${st === 'done' ? '<span class="badge" style="background:var(--greenL)">ครบแล้ว ✓</span>' : st === 'special' ? `<span class="badge" style="background:#FFE8F3">${svgI('cake', 14)} มื้อพิเศษ</span>` : ''}</div>
     <div style="margin:14px 16px 0;position:relative;display:flex;flex-direction:column;gap:10px"><div style="position:absolute;left:16px;top:18px;bottom:18px;width:2px;background:#EFEFEC"></div>${items}</div>
     ${logExCard(k)}
+    ${skinRow(k)}
     ${!LOGGED(k) && entriesOn(k).length ? `<div class="grid2" style="margin:18px 16px 0;gap:8px"><button class="btn" data-act="dayDone" data-date="${k}">จดครบแล้ว ✓</button><button class="btn w" data-act="daySpecial" data-date="${k}" style="font-size:14px">${svgI('cake', 18)} วันมื้อพิเศษ</button></div>` : !LOGGED(k) && k < todayKey() ? `<div style="margin:18px 16px 0"><button class="btn w" data-act="daySpecial" data-date="${k}" style="font-size:14px;width:100%">${svgI('cake', 18)} วันมื้อพิเศษ · ไม่ได้จด</button></div>` : ''}
     ${LOGGED(k) ? `<div style="margin:14px 16px 0;text-align:center"><button class="link" data-act="dayUndo" data-date="${k}">ยกเลิกสถานะ "${st === 'special' ? 'มื้อพิเศษ' : 'ครบแล้ว'}"</button></div>` : ''}` + nav();
 }
@@ -616,6 +617,7 @@ function sheetHtml() {
       ${p ? big('periodDayOff', X, 'วันนี้ไม่มี', 'เอาออกแค่วันนี้วันเดียว', '#FFF0EA', '#F5CBBE') + (d < p.end ? big('periodEndAt', STOP, 'หมดวันนี้', 'วันหลังจากนี้ไม่นับแล้ว', '#F6F4EE', '#E4DFD2') : '')
         + `<button data-act="periodRemove" data-d="${d}" style="border:none;background:none;padding:6px;font-size:12px;color:#B0532E;text-decoration:underline;align-self:center">ลบทั้งรอบ (${len} วัน)</button>`
       : big('periodDayOn', DROP(20, '#FF8FA8'), 'วันนี้มี', 'ถ้าติดกับรอบเดิม จะต่อรอบให้เอง', '#FDE7EE', '#F3C2D1')}
+      ${d <= todayKey() ? skinRow(d, true) : ''}
       <span class="small mut" style="text-align:center;font-size:11px">พลาดกด "เลิกทำ" ได้ทันที</span>`);
   }
   if (s.type === 'rebase') {
@@ -1225,7 +1227,7 @@ function weekKcalCard(days) {
   const cols = days.map((d, i) => { const k = totals(d).k; const has = entriesOn(d).length > 0; const over = has && d < today && k > okOf(d); const isT = d === today; const per = pdays.has(d);
     const col = !has ? 'transparent' : isT ? '#FFE88A' : over ? '#FF8A65' : '#FFD000'; const h = has ? Math.max(6, Math.round(k / mx * H)) : 0;
     return `<button data-act="dayPeriod" data-d="${d}" aria-label="${thDate(d)} ${has ? fmt(k) + ' kcal' : 'ไม่ได้จด'}" style="flex:1;border:none;background:${per ? '#FDE7EE' : 'none'};border-radius:12px;padding:6px 0;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0">
-      <span style="height:12px">${per ? DROP() : ''}</span>
+      <span style="height:12px;display:flex;align-items:center;gap:2px">${per ? DROP() : ''}${skinOn(d).length ? SKIN_DOT(7) : ''}</span>
       <span style="height:${H}px;width:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center"><span style="position:relative;z-index:1;width:24px;height:${h}px;border-radius:9px 9px 5px 5px;background:${col}"></span></span>
       <span style="font-size:12px;font-weight:700;color:${isT ? 'var(--ink)' : 'var(--mut)'}">${names[i]}</span>
       <span style="font-size:10px;font-weight:600;height:13px;color:${over ? '#C2522E' : '#5E5E5E'}">${has ? fmt(k) : (d < today && d >= db.profile.startDate ? '–' : '')}</span>
@@ -1236,7 +1238,7 @@ function weekKcalCard(days) {
   return `<div class="card" style="padding:12px 10px;display:flex;flex-direction:column;gap:10px">
     <div class="row" style="gap:8px;padding:0 2px">${stat(avg ? fmt(avg) : '–', 'kcal เฉลี่ย/วัน' + (avg ? (avg <= okOf(today) ? ' · ในเป้า ✓' : ' · เกินนิด') : ''), 'var(--yll)')}${stat(exWeek(days[0]).moved + ' วัน', 'ที่ได้ขยับ 💪', 'var(--g)')}</div>
     <div class="row" style="gap:2px;align-items:stretch;position:relative"><span style="position:absolute;left:0;right:0;top:${lineY}px;border-top:2px dashed #E6B800"></span><span style="position:absolute;right:0;top:${lineY - 14}px;font-size:10px;font-weight:700;color:#B38F00;background:#fff;padding:0 3px;z-index:2">${fmt(goalOf(today))}</span>${cols}</div>
-    <div class="row small mut" style="gap:12px;font-size:11px;padding:8px 4px 0;border-top:1px solid #F2EEE6;flex-wrap:wrap">${leg('#FFD000', 'ไม่เกิน ' + fmt(okOf(today)))}${leg('#FF8A65', 'เกิน')}${leg('#FDE7EE', 'มีประจำเดือน')}</div></div>`;
+    <div class="row small mut" style="gap:12px;font-size:11px;padding:8px 4px 0;border-top:1px solid #F2EEE6;flex-wrap:wrap">${leg('#FFD000', 'ไม่เกิน ' + fmt(okOf(today)))}${leg('#FF8A65', 'เกิน')}${leg('#FDE7EE', 'มีประจำเดือน')}<span class="row" style="gap:5px">${SKIN_DOT(8)}มีสิว</span></div></div>`;
 }
 
 /* ---- overview: month ---- */
@@ -1252,7 +1254,7 @@ function vMonth() {
   const wd = endW != null && startW != null && (wBefore.length || wIn.length > 1) ? r1(endW - startW) : null;
   const cells = '<span></span>'.repeat(off) + all.map((d, i) => { const has = entriesOn(d).length > 0; const isT = d === today;
     const st = d > today || d < db.profile.startDate ? 'background:transparent;color:#B0ABA0' : isT ? 'background:#FFE88A;box-shadow:inset 0 0 0 2px #1F1F1F' : !has ? 'background:#F1EEE6;color:#8A8A8A' : totals(d).k > okOf(d) ? 'background:#FF8A65;color:#fff' : 'background:#FFD000';
-    return `<button data-act="dayPeriod" data-d="${d}" aria-label="${thDate(d)}" style="border:none;width:38px;height:38px;border-radius:12px;${st};font-size:13px;font-weight:700;justify-self:center;position:relative;padding:0">${i + 1}${pdays.has(d) ? `<span class="ic" style="position:absolute;top:-5px;right:-5px;width:18px;height:18px;border-radius:9px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.15)">${DROP(12)}</span>` : ''}</button>`; }).join('');
+    return `<button data-act="dayPeriod" data-d="${d}" aria-label="${thDate(d)}" style="border:none;width:38px;height:38px;border-radius:12px;${st};font-size:13px;font-weight:700;justify-self:center;position:relative;padding:0">${i + 1}${pdays.has(d) ? `<span class="ic" style="position:absolute;top:-5px;right:-5px;width:18px;height:18px;border-radius:9px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.15)">${DROP(12)}</span>` : ''}${skinOn(d).length ? `<span style="position:absolute;left:50%;bottom:4px;transform:translateX(-50%);line-height:0">${SKIN_DOT(5)}</span>` : ''}</button>`; }).join('');
   // weeks
   const weeks = []; let wk = mondayOf(first); while (wk <= last) { weeks.push(wk); wk = addDays(wk, 7); }
   const tiles = weeks.slice(0, 5).map((m, i) => { const ds = [...Array(7)].map((_, j) => addDays(m, j)).filter((d) => d >= first && d <= last && d < today && entriesOn(d).length);
@@ -1267,7 +1269,7 @@ function vMonth() {
     <div class="card" style="padding:12px 10px;display:flex;flex-direction:column;gap:8px">
       <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));font-size:11px;font-weight:700;color:#8A8A8A;text-align:center">${['จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส', 'อา'].map((x) => `<span>${x}</span>`).join('')}</div>
       <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:6px">${cells}</div>
-      <div class="row small mut" style="flex-wrap:wrap;gap:6px 12px;font-size:11px;padding:8px 4px 0;border-top:1px solid #F2EEE6">${leg(sq('#FFD000'), 'ในเป้า')}${leg(sq('#FF8A65'), 'เกินเป้า')}${leg(sq('#F1EEE6'), 'ไม่ได้จด')}${leg(DROP(13), 'มีประจำเดือน')}</div></div>
+      <div class="row small mut" style="flex-wrap:wrap;gap:6px 12px;font-size:11px;padding:8px 4px 0;border-top:1px solid #F2EEE6">${leg(sq('#FFD000'), 'ในเป้า')}${leg(sq('#FF8A65'), 'เกินเป้า')}${leg(sq('#F1EEE6'), 'ไม่ได้จด')}${leg(DROP(13), 'มีประจำเดือน')}${leg(SKIN_DOT(8), 'มีสิว')}</div></div>
     <div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="row" style="justify-content:space-between"><b style="font-size:14px">แต่ละสัปดาห์คุมได้ไหม</b><span class="small mut" style="font-size:11px">kcal เฉลี่ย/วัน</span></div><div class="row" style="gap:8px;align-items:stretch">${tiles}</div></div>
     ${periodCard()}` + nav();
 }
@@ -1299,10 +1301,12 @@ function skinFace(area, on) {
   return `<svg width="38" height="38" viewBox="0 0 32 32" aria-hidden="true">${on ? z : ''}<path d="M16 4.5c-5.6 0-9 4.6-9 11.2 0 7.3 4.3 12.8 9 12.8s9-5.5 9-12.8c0-6.6-3.4-11.2-9-11.2z" fill="none" stroke="${L}" stroke-width="2"/><circle cx="12.6" cy="15" r="1.1" fill="${L}"/><circle cx="19.4" cy="15" r="1.1" fill="${L}"/></svg>`;
 }
 /* one tap per area: none → 1 → 2-3 → เยอะ → none */
-function skinRow() {
-  const k = todayKey(); const on = (db.skin || []).filter((x) => x.date === k);
-  const btn = ([v, l]) => { const e = on.find((x) => x.area === v); return `<button data-act="skinTap" data-v="${v}" aria-label="${l}${e ? ' ' + SKIN_N[e.count] : ''}" style="flex:1;min-width:0;border:none;border-radius:18px;padding:8px 2px 6px;background:${e ? '#FFF3B0' : 'transparent'};display:flex;flex-direction:column;align-items:center;gap:3px;position:relative">${skinFace(v, !!e)}<span style="font-size:12px;font-weight:${e ? 700 : 500};color:${e ? '#1F1F1F' : '#8A8A8A'};white-space:nowrap">${l}</span>${e ? `<span style="position:absolute;top:2px;right:6px;background:#1F1F1F;color:#fff;border-radius:9px;font-size:10px;font-weight:700;padding:1px 6px">${e.count === 1 ? '1' : e.count === 2 ? '2-3' : 'เยอะ'}</span>` : ''}</button>`; };
-  return `<div class="card" style="margin-top:10px;padding:10px 12px 8px"><div class="row" style="justify-content:space-between;align-items:baseline;padding:0 4px"><b style="font-size:14px">สิววันนี้</b><span class="small mut">${on.length ? 'แตะซ้ำเพื่อเพิ่ม · แตะจนหายเพื่อลบ' : 'มีสิวขึ้น แตะตรงที่ขึ้น'}</span></div>
+const skinOn = (k) => (db.skin || []).filter((x) => x.date === k);
+const SKIN_DOT = (sz = 8) => `<span aria-hidden="true" style="display:inline-block;width:${sz}px;height:${sz}px;border-radius:50%;background:#1F1F1F;flex-shrink:0"></span>`;
+function skinRow(k = todayKey(), bare = false) {
+  const on = skinOn(k); const isT = k === todayKey();
+  const btn = ([v, l]) => { const e = on.find((x) => x.area === v); return `<button data-act="skinTap" data-v="${v}" data-d="${k}" aria-label="${l}${e ? ' ' + SKIN_N[e.count] : ''}" style="flex:1;min-width:0;border:none;border-radius:18px;padding:8px 2px 6px;background:${e ? '#FFF3B0' : 'transparent'};display:flex;flex-direction:column;align-items:center;gap:3px;position:relative">${skinFace(v, !!e)}<span style="font-size:12px;font-weight:${e ? 700 : 500};color:${e ? '#1F1F1F' : '#8A8A8A'};white-space:nowrap">${l}</span>${e ? `<span style="position:absolute;top:2px;right:6px;background:#1F1F1F;color:#fff;border-radius:9px;font-size:10px;font-weight:700;padding:1px 6px">${e.count === 1 ? '1' : e.count === 2 ? '2-3' : 'เยอะ'}</span>` : ''}</button>`; };
+  return `<div ${bare ? 'style="border-top:1px solid #F2EEE6;padding-top:12px"' : 'class="card" style="margin-top:10px;padding:10px 12px 8px"'}><div class="row" style="justify-content:space-between;align-items:baseline;padding:0 4px"><b style="font-size:14px">${isT ? 'สิววันนี้' : 'สิว' + (bare ? '' : ' ' + thDate(k))}</b><span class="small mut">${on.length ? 'แตะซ้ำเพื่อเพิ่ม · แตะจนหายเพื่อลบ' : 'มีสิวขึ้น แตะตรงที่ขึ้น'}</span></div>
     <div class="row" style="gap:4px;margin-top:6px">${Object.entries(SKIN_AREA).map(btn).join('')}</div></div>`;
 }
 
@@ -1599,7 +1603,7 @@ const A = {
   overlay: (el, ev) => { if (ev.target === el) closeSheet(); },
   noop: () => {},
   sheet: (el) => { const t = el.dataset.type; const sh = { type: t, id: el.dataset.id }; if (t === 'watch') sh.date = todayKey(); openSheet(sh); },
-  skinTap: (el) => { const k = todayKey(); const v = el.dataset.v; db.skin = db.skin || []; const e = db.skin.find((x) => x.date === k && x.area === v);
+  skinTap: (el) => { const k = el.dataset.d || todayKey(); if (k > todayKey()) return; const v = el.dataset.v; db.skin = db.skin || []; const e = db.skin.find((x) => x.date === k && x.area === v);
     if (!e) db.skin.push({ id: uid(), date: k, area: v, count: 1, createdAt: new Date().toISOString() });
     else if (e.count < 4) e.count = e.count === 1 ? 2 : 4; else db.skin = db.skin.filter((x) => x !== e);
     save(); render(); },
@@ -1907,7 +1911,7 @@ else {
 render();
 if (window.__fixSave) setTimeout(() => { try { save(); } catch (e) {} }, 300);
 if ((typeof Cloud !== 'undefined')) Cloud.init();
-const APP_VER = 'v49';
+const APP_VER = 'v50';
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   const had = !!navigator.serviceWorker.controller; let reloaded = false;
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
