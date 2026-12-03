@@ -50,7 +50,19 @@ const activeOf = (k) => db.activity[k] || 0;
 const watchCredit = (k) => Math.round(activeOf(k) * db.profile.watchPct);
 const BREAK_ADD = 350;
 const breakOn = (k) => { const b = db.dietBreak; if (!b) return null; const d = k || todayKey(); const end = b.end || addDays(b.start, (b.days || 7) - 1); return d >= b.start && d <= end ? { ...b, end, day: daysBetween(b.start, d) + 1 } : null; };
-const goalOf = (k) => { const c = COACH && COACH.days && COACH.days[k]; const base = c && c.g ? c.g : (db.profile.flatGoal || 1500) + (c ? 0 : (shiftOn(k) && COACH && COACH.week === mondayOf(k) ? 200 : 0)); return base + (breakOn(k) ? BREAK_ADD : 0); };
+const planOf = (k) => { const c = COACH && COACH.days && COACH.days[k]; return c && c.g ? c.g : (db.profile.flatGoal || 1500) + (c ? 0 : (shiftOn(k) && COACH && COACH.week === mondayOf(k) ? 200 : 0)); };
+/* the week plan rebalances every day: what was really eaten on past days of the plan week comes out of
+   (or goes back into) the days still left, split by their planned size. Each day moves at most −250/+150, floor 1,400. */
+function weekAdj() {
+  if (!COACH || !COACH.days || COACH.week !== mondayOf(todayKey())) return null;
+  const t = todayKey(); const ds = [...Array(7)].map((_, i) => addDays(COACH.week, i));
+  let W = 0, spent = 0, rest = 0, diff = 0, past = 0;
+  ds.forEach((d) => { const pl = planOf(d); W += pl; if (d < t) { const has = entriesOn(d).length > 0 && db.dayStatus[d] !== 'skip'; const k = has ? totals(d).k : pl; spent += k; if (has) { diff += k - pl; past++; } } else rest += pl; });
+  if (!rest) return null; return { f: (W - spent) / rest, diff: Math.round(diff), past, left: ds.filter((d) => d >= t).length };
+}
+const goalOf = (k) => { const pl = planOf(k); let g = pl;
+  if (k >= todayKey()) { const a = weekAdj(); if (a && a.past && mondayOf(k) === COACH.week) g = Math.max(1400, Math.min(pl + 150, Math.max(pl - 250, Math.round(pl * a.f / 10) * 10))); }
+  return g + (breakOn(k) ? BREAK_ADD : 0); };
 const okOf = (k) => goalOf(k) + 100;
 const protPerKg = () => db.profile.protPerKg ?? 1.6;
 const proteinTarget = () => Math.round(protPerKg() * calcW(db.profile));
@@ -208,17 +220,26 @@ function vToday() {
 
 /* KANN recipes that fit what is left today (kann.js is generated from KANN's library). Changes daily, skips dairy/cocoa. */
 function kannCard(k, rem) {
-  if (typeof KANN_RECIPES === 'undefined' || rem < 80) return '';
-  const fit = KANN_RECIPES.filter((r) => !r.a && r.k > 0 && r.k <= rem + 25);
-  if (!fit.length) return '';
-  const top = fit.slice().sort((a, b) => b.p / b.k - a.p / a.k).slice(0, 8);
+  if (rem < 80) return '';
   let h = 7; for (const c of k) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  const pick = []; for (let i = 0; i < Math.min(3, top.length); i++) pick.push(top[(h + i) % top.length]);
-  pick.sort((a, b) => a.k - b.k);
+  const rot = (arr, n) => { const o = []; for (let i = 0; i < Math.min(n, arr.length); i++) o.push(arr[(h + i) % arr.length]); return o; };
   const r50 = (v) => Math.round(v / 50) * 50, r5 = (v) => Math.round(v / 5) * 5;
+  /* her own go-to foods (logged ≥2 times in 45 days) that fit what is left */
+  /* one main plate when there is room for it, plus one small add-on; each rotates daily among her 3 most frequent */
+  let pool = []; try { pool = rescueFoods().filter((it) => it.n >= 2 && it.k >= 50 && it.k <= rem + 25).sort((a, b) => b.n - a.n || b.fill - a.fill); } catch (e) {}
+  const mains = pool.filter((it) => it.k >= 250).slice(0, 3), smalls = pool.filter((it) => it.k < 250).slice(0, 3);
+  let mine = rem >= 300 && mains.length ? [...rot(mains, 1), ...rot(smalls, 1)] : rot(smalls.length ? smalls : pool.slice(0, 3), 2);
+  mine = mine.filter((x, i, a) => a.findIndex((y) => y.name === x.name) === i).sort((a, b) => b.k - a.k);
+  const fit = typeof KANN_RECIPES === 'undefined' ? [] : KANN_RECIPES.filter((r) => !r.a && r.k > 0 && r.k <= rem + 25);
+  const kann = rot(fit.slice().sort((a, b) => b.p / b.k - a.p / a.k).slice(0, 8), mine.length ? 2 : 3).sort((a, b) => a.k - b.k);
+  if (!mine.length && !kann.length) return '';
+  const sec = (t) => `<span class="small mut" style="display:block;font-weight:700;font-size:12px;margin-top:10px">${t}</span>`;
+  const rowM = (it, i) => `<div class="row" style="padding:9px 0;gap:12px;${i ? 'border-top:1px solid #F2EEE6' : ''}">${iconBox(it.icon, 20, 40)}<span style="flex:1;min-width:0"><b style="display:block;font-size:15px">${esc(it.name)}</b><span class="small mut">${fmt(it.k)} kcal · โปรตีน ${Math.round(it.p)} g</span></span><button data-act="rescueLog" data-n="${esc(it.name)}" style="border:none;border-radius:16px;background:#FFF3B0;height:32px;padding:0 12px;font-size:13px;font-weight:700;white-space:nowrap">+ จด</button></div>`;
+  const rowK = (r, i) => `<button data-act="openKann" style="width:100%;border:none;background:none;padding:9px 0;display:flex;align-items:center;gap:12px;text-align:left;${i ? 'border-top:1px solid #F2EEE6' : ''}"><span class="ic" style="width:40px;height:40px;border-radius:14px;background:#FFF3B0;font-size:21px;flex-shrink:0">${esc(r.e)}</span><span style="flex:1;min-width:0"><b style="display:block;font-size:15px">${esc(r.n)}</b><span class="small mut">${fmt(r50(r.k))} kcal · โปรตีน ${r5(r.p)} g${r.min ? ' · ' + r.min + ' นาที' : ''}</span></span>${chev('r', 16)}</button>`;
   return `<div class="card" style="margin-top:14px;padding:14px 16px 8px">
-    <div class="row" style="justify-content:space-between;align-items:baseline;gap:8px"><b style="font-size:16px">เหลือ ~${fmt(r50(rem))} kcal ทำอะไรกินดี</b><span class="small mut" style="white-space:nowrap">จาก KANN</span></div>
-    <div style="margin-top:6px">${pick.map((r, i) => `<button data-act="openKann" style="width:100%;border:none;background:none;padding:9px 0;display:flex;align-items:center;gap:12px;text-align:left;${i ? 'border-top:1px solid #F2EEE6' : ''}"><span class="ic" style="width:40px;height:40px;border-radius:14px;background:#FFF3B0;font-size:21px;flex-shrink:0">${esc(r.e)}</span><span style="flex:1;min-width:0"><b style="display:block;font-size:15px">${esc(r.n)}</b><span class="small mut">${fmt(r50(r.k))} kcal · โปรตีน ${r5(r.p)} g${r.min ? ' · ' + r.min + ' นาที' : ''}</span></span>${chev('r', 16)}</button>`).join('')}</div></div>`;
+    <b style="font-size:16px">เหลือ ~${fmt(r50(rem))} kcal กินเพิ่มได้</b>
+    ${mine.length ? sec('ที่กินประจำ') + mine.map(rowM).join('') : ''}
+    ${kann.length ? sec('ลองทำจาก KANN') + kann.map(rowK).join('') : ''}</div>`;
 }
 
 function vSuggest() {
@@ -818,16 +839,26 @@ function coachShiftCard() {
 /* weekly plan written by Claude on Mondays (noneang_coach table) */
 function coachWeekRow() {
   if (!COACH || COACH.week !== mondayOf(todayKey())) return '';
-  return `<button data-act="sheet" data-type="coachWeek" class="card" style="border:none;width:calc(100% - 32px);display:flex;align-items:center;gap:12px;text-align:left">${mascot('proud', 40)}<span style="flex:1;min-width:0"><span class="small mut" style="font-weight:700">แผนโค้ชสัปดาห์นี้</span><b style="display:block;font-size:15px;line-height:1.4">${esc(COACH.title || '')}</b></span>›</button>`;
+  return `<button data-act="sheet" data-type="coachWeek" class="card" style="border:none;width:calc(100% - 32px);display:flex;align-items:center;gap:12px;text-align:left">${mascot('proud', 40)}<span style="flex:1;min-width:0"><span class="small mut" style="font-weight:700">แผนโค้ชสัปดาห์นี้</span><b style="display:block;font-size:15px;line-height:1.4">${esc(COACH.title || '')}</b>${(() => { const k = todayKey(); const g = goalOf(k) - (breakOn(k) ? BREAK_ADD : 0); const pl = planOf(k); return g !== pl ? `<span class="small mut" style="display:block;margin-top:2px">งบวันนี้ปรับเป็น <b style="color:var(--ink)">${fmt(g)}</b> จากแผน ${fmt(pl)} ตามที่กินจริง</span>` : ''; })()}</span>›</button>`;
+}
+function adjNote() {
+  const a = weekAdj(); if (!a || !a.past || Math.abs(a.diff) < 30) return '';
+  const t = todayKey(); const ds = [...Array(7)].map((_, i) => addDays(COACH.week, i)); const rest = ds.filter((d) => d >= t);
+  const moved = rest.reduce((x, d) => x + (goalOf(d) - (breakOn(d) ? BREAK_ADD : 0)) - planOf(d), 0); const per = Math.round(Math.abs(moved) / rest.length / 10) * 10;
+  const left = Math.abs(a.diff) - Math.abs(moved);
+  const head = a.diff > 0 ? `${a.past} วันที่ผ่านมากินเกินแผนรวม <b>${fmt(a.diff)} kcal</b>` : `${a.past} วันที่ผ่านมากินน้อยกว่าแผนรวม <b>${fmt(-a.diff)} kcal</b>`;
+  const act = a.diff > 0 ? `เลยหักจากอีก ${rest.length} วันที่เหลือ วันละราว ${fmt(per)} kcal` : `เลยคืนให้อีก ${rest.length} วันที่เหลือ วันละราว ${fmt(per)} kcal`;
+  return `${head} ${act}${a.diff > 0 && left > 50 ? ` ส่วนที่เหลืออีก ${fmt(left)} kcal ไม่ต้องตามชดเชย ปล่อยไปได้` : ''} ตัวเลขด้านบนปรับให้แล้ว`;
 }
 function coachWeekSheet(wrap, closeBtn) {
   const P = COACH; const mon = P.week; const ds = [...Array(7)].map((_, i) => addDays(mon, i)); const TH = ['จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส', 'อา'];
-  const mx = Math.max(...ds.map((d) => goalOf(d))); const tot = ds.reduce((a, d) => a + goalOf(d), 0);
-  const bar = (d, i) => { const st = shiftType(d); const g = goalOf(d); const cd = coachDay(d) || {}; return `<div style="flex:1;text-align:center;display:flex;flex-direction:column;gap:4px;align-items:center;min-width:0"><span style="font-size:11px;font-weight:700;color:${d === todayKey() ? '#1F1F1F' : '#8A8A85'}">${TH[i]}</span><span style="width:100%;height:${Math.round(56 + 34 * g / mx)}px;border-radius:14px;background:${st ? '#ECE9FC' : '#FFF6CF'};${d === todayKey() ? 'box-shadow:inset 0 0 0 2px #1F1F1F;' : ''}display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;padding-bottom:6px;box-sizing:border-box">${cd.train ? svgI('dumbbell', 14) : ''}<b style="font-size:11.5px">${fmt(g)}</b></span><span style="font-size:10px;color:#8A8A85;white-space:nowrap">${st || ''}</span></div>`; };
+  const t0 = todayKey(); const val = (d) => (d < t0 && entriesOn(d).length ? Math.round(totals(d).k) : goalOf(d));
+  const mx = Math.max(...ds.map(val)); const tot = ds.reduce((a, d) => a + val(d), 0); const note = adjNote();
+  const bar = (d, i) => { const st = shiftType(d); const g = val(d); const ate = d < t0 && entriesOn(d).length; const cd = coachDay(d) || {}; return `<div style="flex:1;text-align:center;display:flex;flex-direction:column;gap:4px;align-items:center;min-width:0"><span style="font-size:11px;font-weight:700;color:${d === todayKey() ? '#1F1F1F' : '#8A8A85'}">${TH[i]}</span><span style="width:100%;height:${Math.round(56 + 34 * g / mx)}px;border-radius:14px;background:${st ? '#ECE9FC' : '#FFF6CF'};${d === todayKey() ? 'box-shadow:inset 0 0 0 2px #1F1F1F;' : ''}display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;padding-bottom:6px;box-sizing:border-box">${cd.train ? svgI('dumbbell', 14) : ''}<b style="font-size:11.5px;${ate ? 'color:#8A8A85' : ''}">${fmt(g)}</b></span><span style="font-size:10px;color:#8A8A85;white-space:nowrap">${ate ? 'กินจริง' : st || ''}</span></div>`; };
   const num = (n) => `<span class="ic" style="width:24px;height:24px;border-radius:12px;background:#FFD000;font-size:12px;font-weight:700;flex-shrink:0">${n}</span>`;
   return wrap(`${hlCss}<div class="row" style="gap:12px">${mascot('proud', 54)}<span style="flex:1;min-width:0"><span class="small mut" style="font-weight:700">แผนโค้ช · ${thDate(mon)} – ${thDate(addDays(mon, 6))}</span><b style="font-size:19px;display:block;line-height:1.35">${P.titleHtml || esc(P.title || '')}</b></span>${closeBtn}</div>
     ${(P.recap || []).length ? cBox(`${cSec('สัปดาห์ที่แล้วเจออะไร')}<div style="display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.6">${P.recap.map((x) => `<div class="row" style="gap:8px;align-items:flex-start">${iconBox(x.ic || 'flame', 14, 26)}<span style="flex:1">${x.t}</span></div>`).join('')}</div>`) : ''}
-    ${cBox(`<div class="row"><span style="flex:1">${cSec('งบแต่ละวัน · เวรจากปฏิทิน')}</span><span class="small mut">รวม ${fmt(tot)}</span></div><div class="row" style="gap:5px;align-items:flex-end">${ds.map(bar).join('')}</div>${P.budgetNote ? `<div class="small mut" style="line-height:1.55">${esc(P.budgetNote)}</div>` : ''}`)}
+    ${cBox(`<div class="row"><span style="flex:1">${cSec('งบแต่ละวัน · อัปเดตทุกวันตามที่กินจริง')}</span><span class="small mut">รวม ${fmt(tot)}</span></div>${note ? `<div style="background:#FFFBEB;border-radius:14px;padding:9px 12px;font-size:13.5px;line-height:1.55">${note}</div>` : ''}<div class="row" style="gap:5px;align-items:flex-end">${ds.map(bar).join('')}</div>${P.budgetNote && !note ? `<div class="small mut" style="line-height:1.55">${esc(P.budgetNote)}</div>` : ''}`)}
     ${(P.rules || []).length ? cBox(`${cSec(P.rules.length + ' กติกาของสัปดาห์นี้')}<div style="display:flex;flex-direction:column;gap:10px;font-size:14px;line-height:1.55">${P.rules.map((x, i) => `<div class="row" style="gap:10px;align-items:flex-start">${num(i + 1)}<span style="flex:1"><b>${esc(x.t)}</b> ${esc(x.d || '')}</span></div>`).join('')}</div>`) : ''}
     ${P.goal ? cBox(`${cSec('เป้าเล็กๆ ท้าทายตัวเอง')}<div class="row" style="gap:10px">${iconBox(P.goal.ic || 'veg', 20, 38)}<span style="flex:1;font-size:14px;line-height:1.5">${esc(P.goal.t)}${P.goal.d ? '<br><span class="small mut">' + esc(P.goal.d) + '</span>' : ''}</span></div>`, 'none', '#FFFBEB') : ''}
     <button class="btn" data-act="close">โอเค</button>`);
@@ -1911,7 +1942,7 @@ else {
 render();
 if (window.__fixSave) setTimeout(() => { try { save(); } catch (e) {} }, 300);
 if ((typeof Cloud !== 'undefined')) Cloud.init();
-const APP_VER = 'v50';
+const APP_VER = 'v52';
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   const had = !!navigator.serviceWorker.controller; let reloaded = false;
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
