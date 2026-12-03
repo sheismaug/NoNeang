@@ -29,12 +29,13 @@ const KANN_RECIPES = [{"id":"top_steamed_pumpkin","n":"ฟักทองบด"
 {"id":"sweet_pb_mug_cake","n":"เค้กเนยถั่วในหม้อ","e":"🥜","g":"sweet","k":316,"p":16.7,"min":7,"a":false},
 {"id":"base_oat_waffle","n":"วาฟเฟิลข้าวโอ๊ตวนิลา","e":"🧇","g":"carb","k":323,"p":16.9,"min":9,"a":false},
 {"id":"sweet_pumpkin_cottage_bars","n":"พายฟักทองเนื้อนุ่ม (Pumpkin Bars)","e":"🥧","g":"sweet","k":329,"p":23.9,"min":10,"a":true},
-{"id":"cheese_tofu_oat_pancake","n":"แพนเค้กโอ๊ตเต้าหู้","e":"🥞","g":"carb","k":331,"p":24.4,"min":12,"a":false},
 {"id":"sweet_crisp_butter_cookie_protein","n":"คุกกี้เนยกรอบ โปรตีนสูง","e":"🍪","g":"sweet","k":348,"p":26.8,"min":15,"a":true},
 {"id":"sweet_tofu_matcha_cake","n":"เค้กเต้าหู้มัทฉะลาเต้ + ครีมเต้าหู้","e":"🍰","g":"sweet","k":348,"p":20.1,"min":15,"a":true},
+{"id":"cheese_tofu_oat_pancake","n":"แพนเค้กโอ๊ตเต้าหู้","e":"🥞","g":"carb","k":351,"p":30,"min":12,"a":false},
 {"id":"carb_greek_yogurt_naan","n":"แป้งนานกรีกโยเกิร์ต","e":"🫓","g":"carb","k":352,"p":14.3,"min":20,"a":true},
 {"id":"sweet_protein_mug_cake_yogurt","n":"มั๊กเค้กโปรตีน 1 นาที + กรีกโยเกิร์ต","e":"🧁","g":"sweet","k":358,"p":27.4,"min":5,"a":true},
 {"id":"meal_eggwhite_wrap","n":"แรปไข่ขาวอกไก่ซอสโยเกิร์ต","e":"🥙","g":"meal","k":377,"p":65,"min":15,"a":true},
 {"id":"carb_pumpkin_ginger_pancake","n":"แพนเค้กฟักทองขิงอบเชย","e":"🎃","g":"carb","k":387,"p":34.8,"min":12,"a":true},
 {"id":"cheese_cottage_oat_pancake","n":"แพนเค้กโอ๊ต Cottage cheese","e":"🥞","g":"carb","k":416,"p":35.8,"min":15,"a":true},
-{"id":"meal_light_tomyum","n":"ต้มยำกุ้งน้ำข้นเส้นโปรตีน","e":"🍲","g":"meal","k":434,"p":52.2,"min":12,"a":false}];
+{"id":"meal_light_tomyum","n":"ต้มยำกุ้งน้ำข้นเส้นโปรตีน","e":"🍲","g":"meal","k":434,"p":52.2,"min":12,"a":false},
+{"id":"meal_creamy_malatang","n":"หม่าล่าครีมเต้าหู้เนยถั่ว","e":"🌶️","g":"meal","k":466,"p":49.9,"min":12,"a":false}];
