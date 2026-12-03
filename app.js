@@ -220,17 +220,26 @@ function vToday() {
 
 /* KANN recipes that fit what is left today (kann.js is generated from KANN's library). Changes daily, skips dairy/cocoa. */
 function kannCard(k, rem) {
-  if (typeof KANN_RECIPES === 'undefined' || rem < 80) return '';
-  const fit = KANN_RECIPES.filter((r) => !r.a && r.k > 0 && r.k <= rem + 25);
-  if (!fit.length) return '';
-  const top = fit.slice().sort((a, b) => b.p / b.k - a.p / a.k).slice(0, 8);
+  if (rem < 80) return '';
   let h = 7; for (const c of k) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  const pick = []; for (let i = 0; i < Math.min(3, top.length); i++) pick.push(top[(h + i) % top.length]);
-  pick.sort((a, b) => a.k - b.k);
+  const rot = (arr, n) => { const o = []; for (let i = 0; i < Math.min(n, arr.length); i++) o.push(arr[(h + i) % arr.length]); return o; };
   const r50 = (v) => Math.round(v / 50) * 50, r5 = (v) => Math.round(v / 5) * 5;
+  /* her own go-to foods (logged ≥2 times in 45 days) that fit what is left */
+  /* one main plate when there is room for it, plus one small add-on; each rotates daily among her 3 most frequent */
+  let pool = []; try { pool = rescueFoods().filter((it) => it.n >= 2 && it.k >= 50 && it.k <= rem + 25).sort((a, b) => b.n - a.n || b.fill - a.fill); } catch (e) {}
+  const mains = pool.filter((it) => it.k >= 250).slice(0, 3), smalls = pool.filter((it) => it.k < 250).slice(0, 3);
+  let mine = rem >= 300 && mains.length ? [...rot(mains, 1), ...rot(smalls, 1)] : rot(smalls.length ? smalls : pool.slice(0, 3), 2);
+  mine = mine.filter((x, i, a) => a.findIndex((y) => y.name === x.name) === i).sort((a, b) => b.k - a.k);
+  const fit = typeof KANN_RECIPES === 'undefined' ? [] : KANN_RECIPES.filter((r) => !r.a && r.k > 0 && r.k <= rem + 25);
+  const kann = rot(fit.slice().sort((a, b) => b.p / b.k - a.p / a.k).slice(0, 8), mine.length ? 2 : 3).sort((a, b) => a.k - b.k);
+  if (!mine.length && !kann.length) return '';
+  const sec = (t) => `<span class="small mut" style="display:block;font-weight:700;font-size:12px;margin-top:10px">${t}</span>`;
+  const rowM = (it, i) => `<div class="row" style="padding:9px 0;gap:12px;${i ? 'border-top:1px solid #F2EEE6' : ''}">${iconBox(it.icon, 20, 40)}<span style="flex:1;min-width:0"><b style="display:block;font-size:15px">${esc(it.name)}</b><span class="small mut">${fmt(it.k)} kcal · โปรตีน ${Math.round(it.p)} g</span></span><button data-act="rescueLog" data-n="${esc(it.name)}" style="border:none;border-radius:16px;background:#FFF3B0;height:32px;padding:0 12px;font-size:13px;font-weight:700;white-space:nowrap">+ จด</button></div>`;
+  const rowK = (r, i) => `<button data-act="openKann" style="width:100%;border:none;background:none;padding:9px 0;display:flex;align-items:center;gap:12px;text-align:left;${i ? 'border-top:1px solid #F2EEE6' : ''}"><span class="ic" style="width:40px;height:40px;border-radius:14px;background:#FFF3B0;font-size:21px;flex-shrink:0">${esc(r.e)}</span><span style="flex:1;min-width:0"><b style="display:block;font-size:15px">${esc(r.n)}</b><span class="small mut">${fmt(r50(r.k))} kcal · โปรตีน ${r5(r.p)} g${r.min ? ' · ' + r.min + ' นาที' : ''}</span></span>${chev('r', 16)}</button>`;
   return `<div class="card" style="margin-top:14px;padding:14px 16px 8px">
-    <div class="row" style="justify-content:space-between;align-items:baseline;gap:8px"><b style="font-size:16px">เหลือ ~${fmt(r50(rem))} kcal ทำอะไรกินดี</b><span class="small mut" style="white-space:nowrap">จาก KANN</span></div>
-    <div style="margin-top:6px">${pick.map((r, i) => `<button data-act="openKann" style="width:100%;border:none;background:none;padding:9px 0;display:flex;align-items:center;gap:12px;text-align:left;${i ? 'border-top:1px solid #F2EEE6' : ''}"><span class="ic" style="width:40px;height:40px;border-radius:14px;background:#FFF3B0;font-size:21px;flex-shrink:0">${esc(r.e)}</span><span style="flex:1;min-width:0"><b style="display:block;font-size:15px">${esc(r.n)}</b><span class="small mut">${fmt(r50(r.k))} kcal · โปรตีน ${r5(r.p)} g${r.min ? ' · ' + r.min + ' นาที' : ''}</span></span>${chev('r', 16)}</button>`).join('')}</div></div>`;
+    <b style="font-size:16px">เหลือ ~${fmt(r50(rem))} kcal กินเพิ่มได้</b>
+    ${mine.length ? sec('ที่กินประจำ') + mine.map(rowM).join('') : ''}
+    ${kann.length ? sec('ลองทำจาก KANN') + kann.map(rowK).join('') : ''}</div>`;
 }
 
 function vSuggest() {
@@ -1933,7 +1942,7 @@ else {
 render();
 if (window.__fixSave) setTimeout(() => { try { save(); } catch (e) {} }, 300);
 if ((typeof Cloud !== 'undefined')) Cloud.init();
-const APP_VER = 'v51';
+const APP_VER = 'v52';
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   const had = !!navigator.serviceWorker.controller; let reloaded = false;
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
