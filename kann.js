@@ -10,6 +10,7 @@ const KANN_RECIPES = [{"id":"top_steamed_pumpkin","n":"ฟักทองบด"
 {"id":"base_red_lentil_wrap","n":"แรปถั่วเขียวซีก","e":"🌮","g":"carb","k":174,"p":12.3,"min":8,"a":false},
 {"id":"meal_berry_oat_smoothie","n":"สมูทตี้เบอร์รี่โอ๊ต","e":"🥤","g":"sweet","k":180,"p":9.8,"min":3,"a":false},
 {"id":"meal_shabu_vermicelli","n":"ซุปวุ้นเส้นหม้อชาบู","e":"🍜","g":"meal","k":191,"p":2.6,"min":15,"a":false},
+{"id":"top_tofu_cashew_ricotta","n":"ริคอตต้าเต้าหู้เม็ดมะม่วง (1 ใน 4 ส่วน)","e":"🫙","g":"carb","k":199,"p":17.9,"min":20,"a":false},
 {"id":"meal_cottage_egg_bites","n":"ไข่ตุ๋นครีมชีส (Egg Bites)","e":"🍳","g":"meal","k":224,"p":27,"min":7,"a":true},
 {"id":"meal_seabass_tofu","n":"ปลากะพงนึ่งเต้าหู้","e":"🐟","g":"meal","k":235,"p":37.5,"min":10,"a":false},
 {"id":"meal_oat_shrimp_congee","n":"โจ๊กโอ๊ตกุ้งไข่ขาว","e":"🥣","g":"meal","k":248,"p":32.8,"min":8,"a":false},
