@@ -55,7 +55,8 @@ const Cloud = {
       let energy = null; try { energy = { bmr: Math.round(bmr(pf)), formula: Math.round(baseTDEE(pf)), real: typeof realTDEE === 'function' ? realTDEE() : null, age: ageOf(pf.birth) }; } catch (e) {}
       let cycle = null; try { cycle = { periods: periodSpans().filter((x) => x.start >= from).map((x) => ({ s: x.start, e: x.end })), next: periodNext() }; } catch (e) {}
       const skin = (db.skin || []).filter((x) => x.date >= from && x.date <= k).sort((a, b) => a.date.localeCompare(b.date)).map((x) => ({ d: x.date, a: x.area, c: x.count }));
-      return { v: 8, days, body, meals, ex, exGoal: db.exGoal || null, profile, energy, cycle, skin };
+      const sleep = Object.keys(db.sleep || {}).filter((d) => d >= from && d <= k).sort().map((d) => { const x = db.sleep[d]; return { d, b: x.bed, w: x.wake, m: sleepMin(x), wk: x.woke ? 1 : 0 }; });
+      return { v: 9, days, body, meals, ex, exGoal: db.exGoal || null, profile, energy, cycle, skin, sleep };
     } catch (e) { return null; }
   },
   queue() {

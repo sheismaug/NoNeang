@@ -35,7 +35,7 @@ const Store = {
   save(d) { d.updatedAt = new Date().toISOString(); try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { toast('บันทึกลงเครื่องไม่ได้ (พื้นที่เต็มหรือโหมดส่วนตัว)'); } if ((typeof Cloud !== 'undefined')) Cloud.queue(); }
 };
 let db = Store.load();
-if (db) { db.skin = db.skin || []; db.rewards = db.rewards || []; db.seenRecap = db.seenRecap || {}; db.plates = db.plates || []; db.periodEnds = db.periodEnds || {}; db.workouts = db.workouts || []; if (!db.fixUnitsV1) { (db.foods || []).forEach((f) => { if (f.kind === 'sized' && f.per100 && f.def === 100 && f.userId && f.sizes && f.sizes[0] && f.sizes[0][1] === 'ครึ่ง') { f.kind = 'item'; f.unit = 'หน่วย'; f.n = { ...f.per100 }; delete f.per100; delete f.sizes; delete f.def; } }); db.fixUnitsV1 = true; window.__fixSave = true; } db.exPrefs = db.exPrefs || { walkMin: 30, incline: 10, speed: 4.5 }; db.exGoal = db.exGoal || { weight: 3, walk: 180 }; if (db.profile && !db.profile.flatGoal) db.profile.flatGoal = 1500; const mk = db.foods.find((f) => f.id === 'milk'); if (mk && !mk.group) mk.group = 'นมโปรตีน'; }
+if (db) { db.skin = db.skin || []; db.sleep = db.sleep || {}; if (!db.sleepFrom) { db.sleepFrom = dkey(new Date()); window.__fixSave = true; } db.rewards = db.rewards || []; db.seenRecap = db.seenRecap || {}; db.plates = db.plates || []; db.periodEnds = db.periodEnds || {}; db.workouts = db.workouts || []; if (!db.fixUnitsV1) { (db.foods || []).forEach((f) => { if (f.kind === 'sized' && f.per100 && f.def === 100 && f.userId && f.sizes && f.sizes[0] && f.sizes[0][1] === 'ครึ่ง') { f.kind = 'item'; f.unit = 'หน่วย'; f.n = { ...f.per100 }; delete f.per100; delete f.sizes; delete f.def; } }); db.fixUnitsV1 = true; window.__fixSave = true; } db.exPrefs = db.exPrefs || { walkMin: 30, incline: 10, speed: 4.5 }; db.exGoal = db.exGoal || { weight: 3, walk: 180 }; if (db.profile && !db.profile.flatGoal) db.profile.flatGoal = 1500; const mk = db.foods.find((f) => f.id === 'milk'); if (mk && !mk.group) mk.group = 'นมโปรตีน'; }
 try { coachBase(); } catch (e) {}
 const save = () => Store.save(db);
 
@@ -142,7 +142,7 @@ const S = { view: 'today', obStep: 1, ob: null, date: null, logDate: null, ctx: 
 
 function go(view, extra = {}) { Object.assign(S, { view, sheet: null }, extra); if (!['today', 'log'].includes(view)) S.toast = null; render(); window.scrollTo(0, 0); }
 function openSheet(sheet) { S.sheet = sheet; renderLayer(); }
-function closeSheet() { S.sheet = null; renderLayer(); }
+function closeSheet() { S.sheet = null; renderLayer(); if (S.view === 'today') setTimeout(sleepNag, 600); }
 
 let toastTimer = null;
 function toast(msg, undoId = null, mood = 'yay') {
@@ -640,6 +640,15 @@ function sheetHtml() {
       : big('periodDayOn', DROP(20, '#FF8FA8'), 'วันนี้มี', 'ถ้าติดกับรอบเดิม จะต่อรอบให้เอง', '#FDE7EE', '#F3C2D1')}
       ${d <= todayKey() ? skinRow(d, true) : ''}
       <span class="small mut" style="text-align:center;font-size:11px">พลาดกด "เลิกทำ" ได้ทันที</span>`);
+  }
+  if (s.type === 'sleep') {
+    const k = s.date; const t = todayKey(); const min = addDays(t, -13);
+    const row = (f, ic, bg, l) => `<div class="row" style="gap:8px;background:var(--g);border-radius:22px;padding:10px 10px 10px 12px"><span class="ic" style="width:34px;height:34px;border-radius:17px;background:${bg}">${ic}</span><span style="font-size:15px;font-weight:600;flex:1;min-width:0">${l}</span><button class="step" style="background:#fff" data-act="sleepStep" data-f="${f}" data-v="-15" aria-label="${l} ถอย 15 นาที">−</button><label style="position:relative;display:block;width:96px;text-align:center"><b style="font-size:28px;letter-spacing:-.5px">${s[f]}</b><input type="time" data-change="sleepTime" data-f="${f}" value="${s[f]}" aria-label="เวลา${l}" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;border:none;padding:0;margin:0"></label><button class="step" style="background:#fff" data-act="sleepStep" data-f="${f}" data-v="15" aria-label="${l} เพิ่ม 15 นาที">+</button></div>`;
+    return wrap(`<div class="row" style="gap:6px"><button class="back" data-act="sleepDay" data-d="-1" ${k <= min ? 'disabled style="opacity:.3"' : ''} aria-label="คืนก่อนหน้า">${chev('l', 18)}</button><div style="flex:1;min-width:0;text-align:center"><b style="font-size:18px;display:block">${k === t ? 'เมื่อคืนนอนยังไงบ้าง' : 'ตื่นวัน' + thDate(k)}</b><span class="small mut">${s.why ? s.why + ' · ' : ''}แตะที่เวลาเพื่อพิมพ์เอง</span></div><button class="back" data-act="sleepDay" data-d="1" ${k >= t ? 'disabled style="opacity:.3"' : ''} aria-label="คืนถัดไป">${chev('r', 18)}</button></div>
+      ${row('bed', SLEEP_IC(19), '#ECE9FC', 'เข้านอน')}${row('wake', SUN_IC(), '#FFF8D6', 'ตื่น')}
+      <div style="text-align:center;font-size:15px">หลับไป <b style="font-size:18px">${durTxt(sleepMin(s))}</b></div>
+      <div class="row" style="justify-content:center"><button class="chip" data-act="sleepWoke" aria-pressed="${!!s.woke}" style="background:${s.woke ? '#FFF3B0' : '#fff'};box-shadow:inset 0 0 0 1.5px ${s.woke ? '#1F1F1F' : '#E8E2D0'};font-weight:${s.woke ? 700 : 600}">${s.woke ? '✓ ' : ''}ตื่นกลางดึก แล้วหลับต่อไม่ได้</button></div>
+      <button class="btn" data-act="sleepSave">บันทึก</button>${s.had ? '<button class="link" data-act="sleepDel" style="min-height:36px">ลบของคืนนี้</button>' : ''}`);
   }
   if (s.type === 'rebase') {
     return wrap(`<div class="row">${mascot('proud', 56)}<span style="flex:1"><b style="font-size:19px;display:block">น้ำหนักเปลี่ยนไป ${r1(Math.abs(s.w - s.old))} kg</b><span class="small mut">คำนวณเป้าใหม่จากน้ำหนักล่าสุด</span></span>${closeBtn}</div>
@@ -1334,8 +1343,44 @@ const SKIN_DOT = (sz = 8) => `<span aria-hidden="true" style="display:inline-blo
 function skinRow(k = todayKey(), bare = false) {
   const on = skinOn(k); const isT = k === todayKey();
   const btn = ([v, l]) => { const e = on.find((x) => x.area === v); return `<button data-act="skinTap" data-v="${v}" data-d="${k}" aria-label="${l}${e ? ' ' + SKIN_N[e.count] : ''}" style="flex:1;min-width:0;border:none;border-radius:18px;padding:8px 2px 6px;background:${e ? '#FFF3B0' : 'transparent'};display:flex;flex-direction:column;align-items:center;gap:3px;position:relative">${skinFace(v, !!e)}<span style="font-size:12px;font-weight:${e ? 700 : 500};color:${e ? '#1F1F1F' : '#8A8A8A'};white-space:nowrap">${l}</span>${e ? `<span style="position:absolute;top:2px;right:6px;background:#1F1F1F;color:#fff;border-radius:9px;font-size:10px;font-weight:700;padding:1px 6px">${e.count === 1 ? '1' : e.count === 2 ? '2-3' : 'เยอะ'}</span>` : ''}</button>`; };
-  return `<div ${bare ? 'style="border-top:1px solid #F2EEE6;padding-top:12px"' : 'class="card" style="margin-top:10px;padding:10px 12px 8px"'}><div class="row" style="justify-content:space-between;align-items:baseline;padding:0 4px"><b style="font-size:14px">${isT ? 'สิววันนี้' : 'สิว' + (bare ? '' : ' ' + thDate(k))}</b><span class="small mut">${on.length ? 'แตะซ้ำเพื่อเพิ่ม · แตะจนหายเพื่อลบ' : 'มีสิวขึ้น แตะตรงที่ขึ้น'}</span></div>
+  return `<div ${bare ? 'style="border-top:1px solid #F2EEE6;padding-top:12px"' : 'class="card" style="margin-top:10px;padding:10px 12px 8px"'}>${sleepLine(k)}<div class="row" style="justify-content:space-between;align-items:baseline;padding:0 4px"><b style="font-size:14px">${isT ? 'สิววันนี้' : 'สิว' + (bare ? '' : ' ' + thDate(k))}</b><span class="small mut">${on.length ? 'แตะซ้ำเพื่อเพิ่ม · แตะจนหายเพื่อลบ' : 'มีสิวขึ้น แตะตรงที่ขึ้น'}</span></div>
     <div class="row" style="gap:4px;margin-top:6px">${Object.entries(SKIN_AREA).map(btn).join('')}</div></div>`;
+}
+
+/* ---- sleep log: keyed by the wake-up date. bed/wake 'HH:MM', woke = woke in the night and couldn't fall back asleep ---- */
+const SLEEP_IC = (s = 17) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4a8 8 0 1 0 5 13A6.5 6.5 0 0 1 15 4z" fill="#B9B1F0" stroke="#1F1F1F" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+const SUN_IC = (s = 19) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="#FFD000" stroke="#1F1F1F" stroke-width="1.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="#1F1F1F" stroke-width="1.5" stroke-linecap="round"/></svg>`;
+const sleepOf = (k) => (db.sleep || {})[k] || null;
+const hmMin = (t) => { const [h, m] = String(t).split(':').map(Number); return h * 60 + m; };
+const minHm = (m) => { m = ((m % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+const sleepMin = (s) => { let d = hmMin(s.wake) - hmMin(s.bed); if (d <= 0) d += 1440; return d; };
+const durTxt = (m) => Math.floor(m / 60) + ' ชม.' + (m % 60 ? ' ' + (m % 60) + ' น.' : '');
+const lateShift = (k) => { const st = shiftType(k); return st === 'บ่าย' || st === 'ช/บ' ? st : null; };
+/* nights not logged yet in the last 7 days (never before the day this feature arrived) */
+function sleepMissing() { const t = todayKey(); const out = []; for (let i = 0; i < 7; i++) { const d = addDays(t, -i); if (d < (db.sleepFrom || t)) break; if (!sleepOf(d)) out.push(d); } return out; }
+function sleepGuess(k) {
+  const pool = Object.keys(db.sleep || {}).filter((d) => d < k).sort().reverse();
+  const lastAny = pool[0] ? db.sleep[pool[0]] : null; const plain = pool.find((d) => !lateShift(addDays(d, -1)));
+  const wake = lastAny ? lastAny.wake : '07:00'; const st = lateShift(addDays(k, -1));
+  if (st) return { bed: '01:30', wake, why: 'เดาจาก' + SHIFT_T[st].label + 'เมื่อวาน' };
+  if (plain) return { bed: db.sleep[plain].bed, wake, why: 'ใช้เวลาเดียวกับครั้งก่อน' };
+  return { bed: '23:00', wake, why: '' };
+}
+function openSleep(k) { const e = sleepOf(k); const g = e ? null : sleepGuess(k);
+  openSheet({ type: 'sleep', date: k, bed: e ? e.bed : g.bed, wake: e ? e.wake : g.wake, woke: e ? !!e.woke : false, why: e ? '' : g.why, had: !!e }); }
+function sleepLine(k = todayKey()) {
+  const s = sleepOf(k); const isT = k === todayKey(); const miss = isT ? sleepMissing().filter((d) => d !== k).length : 0;
+  const ic = `<span class="ic" style="width:30px;height:30px;border-radius:15px;background:#ECE9FC;position:relative">${SLEEP_IC()}${s ? '' : '<span style="position:absolute;top:-1px;right:-1px;width:9px;height:9px;border-radius:5px;background:#1F1F1F;border:2px solid #fff"></span>'}</span>`;
+  const body = s ? `<span style="flex:1;min-width:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b>หลับ ${durTxt(sleepMin(s))}</b> <span class="mut">· ${s.bed}–${s.wake}${s.woke ? ' · ตื่นกลางดึก' : ''}</span></span>${pencil()}`
+    : `<b style="flex:1;min-width:0;font-size:14px">${isT ? 'เมื่อคืนนอนกี่โมง' : 'คืนก่อนหน้านอนกี่โมง'}</b><span class="small mut" style="white-space:nowrap">${miss ? 'ค้างอีก ' + miss + ' คืน' : 'แตะเพื่อจด'}</span><span class="mut" style="display:flex">${chev('r', 14)}</span>`;
+  return `<button data-act="sleepOpen" data-d="${k}" aria-label="${s ? 'แก้การนอน' : 'จดการนอน'}" style="width:100%;border:none;background:none;display:flex;align-items:center;gap:10px;padding:2px 4px 10px;margin-bottom:8px;border-bottom:1px solid #F2EEE6;text-align:left">${ic}${body}</button>`;
+}
+/* once a day, the first time Today opens after 5am with last night not logged */
+function sleepNag() {
+  if (!db || S.view !== 'today' || S.sheet || S.toast) return; const t = todayKey();
+  if (new Date().getHours() < 5 || sleepOf(t)) return; let seen = null; try { seen = localStorage.getItem('noneang.sleepNag'); } catch (e) {}
+  if (seen === t) return; try { localStorage.setItem('noneang.sleepNag', t); } catch (e) {}
+  S.toast = { msg: 'แตะ "จด" ได้เลย ไม่ถึง 10 วินาที', mood: 'sleep' }; renderToast(); clearTimeout(toastTimer); toastTimer = setTimeout(() => { S.toast = null; renderToast(); }, 7000);
 }
 
 /* ---- exercise (v8) ---- */
@@ -1612,13 +1657,14 @@ function render() {
   if (!db) html = vOnboard();
   else html = ({ today: vToday, suggest: vSuggest, pick: vPick, other: vOther, addfood: vAddFood, log: vLog, week: vWeek, weighin: vWeighIn, me: vMe, stickers: vStickers, reward: vReward, recap: vRecap, browse: vBrowse, build: vBuild }[S.view] || vToday)();
   app.innerHTML = html; renderLayer(); renderToast();
+  if (S.view === 'today' || !S.view) setTimeout(sleepNag, 900);
 }
 function renderLayer() { const t = layer.querySelector('.toast'); layer.innerHTML = sheetHtml(); if (t) layer.appendChild(t); renderToast(); }
 function renderToast() {
   const old = layer.querySelector('.toast'); if (old) old.remove();
   if (!S.toast) return;
   const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status');
-  d.innerHTML = `<span class="ic" style="width:52px;height:52px;border-radius:18px;background:var(--y)">${mascot(S.toast.mood === 'period' ? 'calm' : S.toast.mood, 48)}</span><span style="flex:1;min-width:0"><b style="display:block;font-size:15px">${S.toast.mood === 'calm' ? 'บันทึกแล้ว ไม่เป็นไรน้า' : S.toast.mood === 'huh' ? 'อุ๊ย' : S.toast.mood === 'period' ? esc(S.toast.msg) : 'เย้ บันทึกแล้ว!'}</b>${S.toast.mood === 'period' ? '<span style="font-size:12px;color:#D6D6D6">กดเลิกทำได้ถ้าพลาด</span>' : `<span style="font-size:12px;color:#D6D6D6">${esc(S.toast.msg)}</span>`}</span>${S.toast.undoId ? '<button data-act="undo" style="height:36px;padding:0 12px;border-radius:18px;border:none;background:#333;color:#FFE680;font-size:13px;font-weight:700">เลิกทำ</button>' : ''}`;
+  d.innerHTML = `<span class="ic" style="width:52px;height:52px;border-radius:18px;background:var(--y)">${mascot(S.toast.mood === 'period' || S.toast.mood === 'sleep' ? 'calm' : S.toast.mood, 48)}</span><span style="flex:1;min-width:0"><b style="display:block;font-size:15px">${S.toast.mood === 'sleep' ? 'เมื่อคืนนอนกี่โมง?' : S.toast.mood === 'calm' ? 'บันทึกแล้ว ไม่เป็นไรน้า' : S.toast.mood === 'huh' ? 'อุ๊ย' : S.toast.mood === 'period' ? esc(S.toast.msg) : 'เย้ บันทึกแล้ว!'}</b>${S.toast.mood === 'period' ? '<span style="font-size:12px;color:#D6D6D6">กดเลิกทำได้ถ้าพลาด</span>' : `<span style="font-size:12px;color:#D6D6D6">${esc(S.toast.msg)}</span>`}</span>${S.toast.mood === 'sleep' ? '<button data-act="sleepOpen" style="height:36px;padding:0 16px;border-radius:18px;border:none;background:#333;color:#FFE680;font-size:13px;font-weight:700">จด</button>' : ''}${S.toast.undoId ? '<button data-act="undo" style="height:36px;padding:0 12px;border-radius:18px;border:none;background:#333;color:#FFE680;font-size:13px;font-weight:700">เลิกทำ</button>' : ''}`;
   layer.appendChild(d);
 }
 
@@ -1629,6 +1675,14 @@ const A = {
   back: (el) => { const to = el.dataset.to; if (['today', 'week', 'me'].includes(to)) S.ctx = null; go(to); },
   close: () => closeSheet(),
   overlay: (el, ev) => { if (ev.target === el) closeSheet(); },
+  sleepOpen: (el) => { S.toast = null; renderToast(); openSleep(el.dataset.d || todayKey()); },
+  sleepDay: (el) => { const k = addDays(S.sheet.date, +el.dataset.d); if (k > todayKey() || k < addDays(todayKey(), -13)) return; openSleep(k); },
+  sleepStep: (el) => { const f = el.dataset.f; S.sheet[f] = minHm(hmMin(S.sheet[f]) + Number(el.dataset.v)); renderLayer(); },
+  sleepWoke: () => { S.sheet.woke = !S.sheet.woke; renderLayer(); },
+  sleepSave: () => { const s = S.sheet; db.sleep = db.sleep || {}; db.sleep[s.date] = { bed: s.bed, wake: s.wake, woke: s.woke ? 1 : 0, at: new Date().toISOString() }; save(); closeSheet(); render();
+    const left = sleepMissing().length; toast('หลับ ' + durTxt(sleepMin(s)) + (left ? ' · ค้างอีก ' + left + ' คืน' : '')); },
+  sleepDel: () => { if (db.sleep) delete db.sleep[S.sheet.date]; save(); closeSheet(); render(); },
+
   noop: () => {},
   sheet: (el) => { const t = el.dataset.type; const sh = { type: t, id: el.dataset.id }; if (t === 'watch') sh.date = todayKey(); openSheet(sh); },
   skinTap: (el) => { const k = el.dataset.d || todayKey(); if (k > todayKey()) return; const v = el.dataset.v; db.skin = db.skin || []; const e = db.skin.find((x) => x.date === k && x.area === v);
@@ -1895,7 +1949,7 @@ document.addEventListener('click', (ev) => {
   const el = ev.target.closest('[data-act]'); if (!el || el.disabled) return;
   const act = el.dataset.act; if (A[act]) { if (act !== 'overlay') ev.stopPropagation(); A[act](el, ev); }
 });
-document.addEventListener('change', (ev) => { const el = ev.target; if (el.dataset && el.dataset.change === 'periodPick' && el.value) { const v = el.value; periodEdit('บันทึกประจำเดือน ' + thDate(v), () => { if (!db.periods.includes(v)) db.periods.push(v); }); } });
+document.addEventListener('change', (ev) => { const el = ev.target; if (el.dataset && el.dataset.change === 'sleepTime' && el.value && S.sheet) { S.sheet[el.dataset.f] = el.value.slice(0, 5); renderLayer(); return; } if (el.dataset && el.dataset.change === 'periodPick' && el.value) { const v = el.value; periodEdit('บันทึกประจำเดือน ' + thDate(v), () => { if (!db.periods.includes(v)) db.periods.push(v); }); } });
 document.addEventListener('input', (ev) => {
   const el = ev.target; const k = el.dataset && el.dataset.input; if (!k) return;
   if (k === 'q') { S.q = el.value; S.comp = null; refreshResults(); return; }
