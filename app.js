@@ -644,11 +644,13 @@ function sheetHtml() {
   if (s.type === 'sleep') {
     const k = s.date; const t = todayKey(); const min = addDays(t, -13);
     const row = (f, ic, bg, l) => `<div class="row" style="gap:8px;background:var(--g);border-radius:22px;padding:10px 10px 10px 12px"><span class="ic" style="width:34px;height:34px;border-radius:17px;background:${bg}">${ic}</span><span style="font-size:15px;font-weight:600;flex:1;min-width:0">${l}</span><button class="step" style="background:#fff" data-act="sleepStep" data-f="${f}" data-v="-15" aria-label="${l} ถอย 15 นาที">−</button><label style="position:relative;display:block;width:96px;text-align:center"><b style="font-size:28px;letter-spacing:-.5px">${s[f]}</b><input type="time" data-change="sleepTime" data-f="${f}" value="${s[f]}" aria-label="เวลา${l}" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;border:none;padding:0;margin:0"></label><button class="step" style="background:#fff" data-act="sleepStep" data-f="${f}" data-v="15" aria-label="${l} เพิ่ม 15 นาที">+</button></div>`;
-    return wrap(`<div class="row" style="gap:6px"><button class="back" data-act="sleepDay" data-d="-1" ${k <= min ? 'disabled style="opacity:.3"' : ''} aria-label="คืนก่อนหน้า">${chev('l', 18)}</button><div style="flex:1;min-width:0;text-align:center"><b style="font-size:18px;display:block">${k === t ? 'เมื่อคืนนอนยังไงบ้าง' : 'ตื่นวัน' + thDate(k)}</b><span class="small mut">${s.why ? s.why + ' · ' : ''}แตะที่เวลาเพื่อพิมพ์เอง</span></div><button class="back" data-act="sleepDay" data-d="1" ${k >= t ? 'disabled style="opacity:.3"' : ''} aria-label="คืนถัดไป">${chev('r', 18)}</button></div>
-      ${row('bed', SLEEP_IC(19), '#ECE9FC', 'เข้านอน')}${row('wake', SUN_IC(), '#FFF8D6', 'ตื่น')}
+    const nav = `<div class="row" style="gap:6px"><button class="back" data-act="sleepDay" data-d="-1" ${k <= min ? 'disabled style="opacity:.3"' : ''} aria-label="คืนก่อนหน้า">${chev('l', 18)}</button><div style="flex:1;min-width:0;text-align:center"><b style="font-size:18px;display:block">${k === t ? 'เมื่อคืนนอนยังไงบ้าง' : 'ตื่นวัน' + thDate(k)}</b><span class="small mut">${s.why ? s.why + ' · ' : ''}แตะที่เวลาเพื่อพิมพ์เอง</span></div><button class="back" data-act="sleepDay" data-d="1" ${k >= t ? 'disabled style="opacity:.3"' : ''} aria-label="คืนถัดไป">${chev('r', 18)}</button></div>`;
+    const body = `      ${row('bed', SLEEP_IC(19), '#ECE9FC', 'เข้านอน')}${row('wake', SUN_IC(), '#FFF8D6', 'ตื่น')}
       <div style="text-align:center;font-size:15px">หลับไป <b style="font-size:18px">${durTxt(sleepMin(s))}</b></div>
       <div class="row" style="justify-content:center"><button class="chip" data-act="sleepWoke" aria-pressed="${!!s.woke}" style="background:${s.woke ? '#FFF3B0' : '#fff'};box-shadow:inset 0 0 0 1.5px ${s.woke ? '#1F1F1F' : '#E8E2D0'};font-weight:${s.woke ? 700 : 600}">${s.woke ? '✓ ' : ''}ตื่นกลางดึก แล้วหลับต่อไม่ได้</button></div>
-      <button class="btn" data-act="sleepSave">บันทึก</button>${s.had ? '<button class="link" data-act="sleepDel" style="min-height:36px">ลบของคืนนี้</button>' : ''}`);
+      <button class="btn" data-act="sleepSave">บันทึก</button>${s.had ? '<button class="link" data-act="sleepDel" style="min-height:36px">ลบของคืนนี้</button>' : ''}${s.ask ? '<button class="link" data-act="close" style="min-height:36px">ไว้ทีหลัง</button>' : ''}`;
+    if (s.ask) return wrap(`<div style="background:var(--y);padding:22px 20px 16px;display:flex;flex-direction:column;align-items:center;gap:6px">${mascot('calm', 80)}<b style="font-size:21px">เมื่อคืนนอนกี่โมง?</b>${s.why ? `<span class="small" style="font-weight:500">${s.why}</span>` : ''}</div><div style="padding:16px 18px 14px;display:flex;flex-direction:column;gap:12px">${body}</div>`, true);
+    return wrap(nav + body);
   }
   if (s.type === 'rebase') {
     return wrap(`<div class="row">${mascot('proud', 56)}<span style="flex:1"><b style="font-size:19px;display:block">น้ำหนักเปลี่ยนไป ${r1(Math.abs(s.w - s.old))} kg</b><span class="small mut">คำนวณเป้าใหม่จากน้ำหนักล่าสุด</span></span>${closeBtn}</div>
@@ -1366,8 +1368,8 @@ function sleepGuess(k) {
   if (plain) return { bed: db.sleep[plain].bed, wake, why: 'ใช้เวลาเดียวกับครั้งก่อน' };
   return { bed: '23:00', wake, why: '' };
 }
-function openSleep(k) { const e = sleepOf(k); const g = e ? null : sleepGuess(k);
-  openSheet({ type: 'sleep', date: k, bed: e ? e.bed : g.bed, wake: e ? e.wake : g.wake, woke: e ? !!e.woke : false, why: e ? '' : g.why, had: !!e }); }
+function openSleep(k, ask = false) { const e = sleepOf(k); const g = e ? null : sleepGuess(k);
+  openSheet({ type: 'sleep', ask, date: k, bed: e ? e.bed : g.bed, wake: e ? e.wake : g.wake, woke: e ? !!e.woke : false, why: e ? '' : g.why, had: !!e }); }
 function sleepLine(k = todayKey()) {
   const s = sleepOf(k); const isT = k === todayKey(); const miss = isT ? sleepMissing().filter((d) => d !== k).length : 0;
   const ic = `<span class="ic" style="width:30px;height:30px;border-radius:15px;background:#ECE9FC;position:relative">${SLEEP_IC()}${s ? '' : '<span style="position:absolute;top:-1px;right:-1px;width:9px;height:9px;border-radius:5px;background:#1F1F1F;border:2px solid #fff"></span>'}</span>`;
@@ -1375,12 +1377,12 @@ function sleepLine(k = todayKey()) {
     : `<b style="flex:1;min-width:0;font-size:14px">${isT ? 'เมื่อคืนนอนกี่โมง' : 'คืนก่อนหน้านอนกี่โมง'}</b><span class="small mut" style="white-space:nowrap">${miss ? 'ค้างอีก ' + miss + ' คืน' : 'แตะเพื่อจด'}</span><span class="mut" style="display:flex">${chev('r', 14)}</span>`;
   return `<button data-act="sleepOpen" data-d="${k}" aria-label="${s ? 'แก้การนอน' : 'จดการนอน'}" style="width:100%;border:none;background:none;display:flex;align-items:center;gap:10px;padding:2px 4px 10px;margin-bottom:8px;border-bottom:1px solid #F2EEE6;text-align:left">${ic}${body}</button>`;
 }
-/* once a day, the first time Today opens after 5am with last night not logged */
+/* once a day, the first time Today opens after 5am with last night not logged: ask in a popup like the yesterday check */
 function sleepNag() {
   if (!db || S.view !== 'today' || S.sheet || S.toast) return; const t = todayKey();
   if (new Date().getHours() < 5 || sleepOf(t)) return; let seen = null; try { seen = localStorage.getItem('noneang.sleepNag'); } catch (e) {}
   if (seen === t) return; try { localStorage.setItem('noneang.sleepNag', t); } catch (e) {}
-  S.toast = { msg: 'แตะ "จด" ได้เลย ไม่ถึง 10 วินาที', mood: 'sleep' }; renderToast(); clearTimeout(toastTimer); toastTimer = setTimeout(() => { S.toast = null; renderToast(); }, 7000);
+  openSleep(t, true);
 }
 
 /* ---- exercise (v8) ---- */
@@ -1664,7 +1666,7 @@ function renderToast() {
   const old = layer.querySelector('.toast'); if (old) old.remove();
   if (!S.toast) return;
   const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status');
-  d.innerHTML = `<span class="ic" style="width:52px;height:52px;border-radius:18px;background:var(--y)">${mascot(S.toast.mood === 'period' || S.toast.mood === 'sleep' ? 'calm' : S.toast.mood, 48)}</span><span style="flex:1;min-width:0"><b style="display:block;font-size:15px">${S.toast.mood === 'sleep' ? 'เมื่อคืนนอนกี่โมง?' : S.toast.mood === 'calm' ? 'บันทึกแล้ว ไม่เป็นไรน้า' : S.toast.mood === 'huh' ? 'อุ๊ย' : S.toast.mood === 'period' ? esc(S.toast.msg) : 'เย้ บันทึกแล้ว!'}</b>${S.toast.mood === 'period' ? '<span style="font-size:12px;color:#D6D6D6">กดเลิกทำได้ถ้าพลาด</span>' : `<span style="font-size:12px;color:#D6D6D6">${esc(S.toast.msg)}</span>`}</span>${S.toast.mood === 'sleep' ? '<button data-act="sleepOpen" style="height:36px;padding:0 16px;border-radius:18px;border:none;background:#333;color:#FFE680;font-size:13px;font-weight:700">จด</button>' : ''}${S.toast.undoId ? '<button data-act="undo" style="height:36px;padding:0 12px;border-radius:18px;border:none;background:#333;color:#FFE680;font-size:13px;font-weight:700">เลิกทำ</button>' : ''}`;
+  d.innerHTML = `<span class="ic" style="width:52px;height:52px;border-radius:18px;background:var(--y)">${mascot(S.toast.mood === 'period' ? 'calm' : S.toast.mood, 48)}</span><span style="flex:1;min-width:0"><b style="display:block;font-size:15px">${S.toast.mood === 'calm' ? 'บันทึกแล้ว ไม่เป็นไรน้า' : S.toast.mood === 'huh' ? 'อุ๊ย' : S.toast.mood === 'period' ? esc(S.toast.msg) : 'เย้ บันทึกแล้ว!'}</b>${S.toast.mood === 'period' ? '<span style="font-size:12px;color:#D6D6D6">กดเลิกทำได้ถ้าพลาด</span>' : `<span style="font-size:12px;color:#D6D6D6">${esc(S.toast.msg)}</span>`}</span>${S.toast.undoId ? '<button data-act="undo" style="height:36px;padding:0 12px;border-radius:18px;border:none;background:#333;color:#FFE680;font-size:13px;font-weight:700">เลิกทำ</button>' : ''}`;
   layer.appendChild(d);
 }
 
