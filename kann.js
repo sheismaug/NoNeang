@@ -12,6 +12,7 @@ const KANN_RECIPES = [{"id":"top_steamed_pumpkin","n":"ฟักทองบด"
 {"id":"meal_shabu_vermicelli","n":"ซุปวุ้นเส้นหม้อชาบู","e":"🍜","g":"meal","k":191,"p":2.6,"min":15,"a":false},
 {"id":"top_tofu_cashew_ricotta","n":"ริคอตต้าเต้าหู้เม็ดมะม่วง (1 ใน 4 ส่วน)","e":"🫙","g":"carb","k":199,"p":17.9,"min":20,"a":false},
 {"id":"meal_cottage_egg_bites","n":"ไข่ตุ๋นครีมชีส (Egg Bites)","e":"🍳","g":"meal","k":224,"p":27,"min":7,"a":true},
+{"id":"sweet_mungbean_purple_potato","n":"ถั่วเขียวกวนมันม่วง (1 ใน 4 ส่วน)","e":"🍠","g":"sweet","k":230,"p":12.8,"min":30,"a":false},
 {"id":"meal_seabass_tofu","n":"ปลากะพงนึ่งเต้าหู้","e":"🐟","g":"meal","k":235,"p":37.5,"min":10,"a":false},
 {"id":"meal_oat_shrimp_congee","n":"โจ๊กโอ๊ตกุ้งไข่ขาว","e":"🥣","g":"meal","k":248,"p":32.8,"min":8,"a":false},
 {"id":"meal_microwave_chawanmushi","n":"ไข่ตุ๋นบรอกโคลีเต้าหู้","e":"🥦","g":"meal","k":257,"p":22.1,"min":8,"a":false},
