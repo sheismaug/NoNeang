@@ -1378,8 +1378,9 @@ function sleepLine(k = todayKey()) {
   return `<button data-act="sleepOpen" data-d="${k}" aria-label="${s ? 'แก้การนอน' : 'จดการนอน'}" style="width:100%;border:none;background:none;display:flex;align-items:center;gap:10px;padding:2px 4px 10px;margin-bottom:8px;border-bottom:1px solid #F2EEE6;text-align:left">${ic}${body}</button>`;
 }
 /* once a day, the first time Today opens after 5am with last night not logged: ask in a popup like the yesterday check */
+let sleepNagT = null;
 function sleepNag() {
-  if (!db || S.view !== 'today' || S.sheet || S.toast) return; const t = todayKey();
+  if (!db || S.view !== 'today' || S.sheet) return; if (S.toast) { clearTimeout(sleepNagT); sleepNagT = setTimeout(sleepNag, 1500); return; } const t = todayKey();
   if (new Date().getHours() < 5 || sleepOf(t)) return; let seen = null; try { seen = localStorage.getItem('noneang.sleepNag'); } catch (e) {}
   if (seen === t) return; try { localStorage.setItem('noneang.sleepNag', t); } catch (e) {}
   openSleep(t, true);
