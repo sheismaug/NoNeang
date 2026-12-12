@@ -70,6 +70,18 @@ const FIBER = 25;
 const entriesOn = (k) => db.entries.filter((e) => e.date === k);
 function totals(k) { return entriesOn(k).reduce((a, e) => ({ k: a.k + e.k, p: a.p + e.p, f: a.f + e.f }), { k: 0, p: 0, f: 0 }); }
 const foodById = (id) => db.foods.find((f) => f.id === id);
+/* ---- prices: baht per 1 unit of a food (per 100 g when it is weighed). db.prices = what Cheese typed (wins), PRICES (prices.js) = Claude's table from receipts / estimates (e = estimate, shown with ≈) ---- */
+const priceKey = (e) => e.foodId || e.name;
+function priceFor(id, name) { const mine = db.prices || {}; const T = typeof PRICES === 'undefined' ? {} : PRICES;
+  const x = (id && mine[id]) || (name && mine[name]) || (id && T[id]) || (name && T[name]); return x && x.b > 0 ? x : null; }
+function priceBase(e) { const f = e.foodId ? resolveFood(e.foodId) : null;
+  if (f && f.kind === 'sized') return { mult: (e.grams || f.def || 100) / 100, unit: '100 g' };
+  if (f) return { mult: e.qty || 1, unit: f.unit || 'มื้อ' };
+  const q = e.qty || 1; return { mult: q, unit: q === 1 ? (e.unitLabel || 'ครั้ง') : (String(e.unitLabel || '').replace(/^[\d.]+\s*/, '') || 'ครั้ง') }; }
+function costOf(e) { const p = priceFor(e.foodId, e.name); return p ? { b: p.b * priceBase(e).mult, est: !!p.e } : null; }
+function costSum(list) { let b = 0, est = false, n = 0; list.forEach((e) => { const c = costOf(e); if (c) { b += c.b; n++; est = est || c.est; } }); return n ? { b, est, n } : null; }
+const bt = (n) => (Math.round(n * 100) / 100).toLocaleString('en-US');
+const baht = (c) => (c.est ? '≈ ' : '') + '฿' + fmt(c.b);
 function nutr(food, opt = {}) {
   if (food.kind === 'sized') { const g = opt.grams || food.def; const m = g / 100 * (opt.qty || 1); return { k: food.per100.k * m, p: food.per100.p * m, f: food.per100.f * m }; }
   if (!food.n) return null;
@@ -378,7 +390,7 @@ function vLog() {
   const k = S.logDate || todayKey(); const t = totals(k); const goal = goalOf(k); const min = addDays(todayKey(), -7);
   const st = db.dayStatus[k];
   const items = SLOTS.map((s) => { const es = entriesOn(k).filter((e) => e.slot === s.id);
-    const head = `<div class="row" style="position:relative"><span class="ic" style="width:34px;height:34px;border-radius:17px;background:#fff;box-shadow:0 3px 10px rgba(31,31,31,.1)">${slotSvg(s.id)}</span><span class="badge" style="background:var(--g);color:var(--ink);font-size:12px">${s.name}</span><span class="small mut">${pad(s.from % 24)}:00–${s.to >= 24 ? 'ดึก' : pad(s.to) + ':00'}</span><span style="flex:1"></span><button class="step" style="background:var(--yl);width:36px;height:36px" data-act="logAdd" data-slot="${s.id}" aria-label="เพิ่มช่วง${s.name}">+</button></div>`;
+    const head = `<div class="row" style="position:relative"><span class="ic" style="width:34px;height:34px;border-radius:17px;background:#fff;box-shadow:0 3px 10px rgba(31,31,31,.1)">${slotSvg(s.id)}</span><span class="badge" style="background:var(--g);color:var(--ink);font-size:12px">${s.name}</span><span class="small mut">${pad(s.from % 24)}:00–${s.to >= 24 ? 'ดึก' : pad(s.to) + ':00'}</span><span style="flex:1"></span>${(() => { const c = costSum(es); return c ? `<b style="font-size:14px;margin-right:6px;white-space:nowrap">${baht(c)}</b>` : ''; })()}<button class="step" style="background:var(--yl);width:36px;height:36px" data-act="logAdd" data-slot="${s.id}" aria-label="เพิ่มช่วง${s.name}">+</button></div>`;
     const rows = es.map((e) => `<button data-act="sheet" data-type="edit" data-id="${e.id}" data-drag="${e.id}" style="-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;margin-left:44px;border:none;background:#fff;border-radius:18px;box-shadow:0 6px 16px rgba(31,31,31,.08);min-height:56px;padding:0 14px 0 9px;display:flex;align-items:center;gap:10px;text-align:left;width:calc(100% - 44px)">${iconBox(e.icon, 22, 38, 13)}<span style="flex:1"><b style="font-size:15px">${esc(e.name)}</b><span class="small mut" style="display:block">${esc(e.unitLabel)}${e.src === 'est' ? ' · ค่าประมาณ' : ''}</span></span><b>${fmt(e.k)}</b><span class="small mut">kcal</span>${pencil()}</button>`).join('');
     return `<div data-slotzone="${s.id}" style="display:flex;flex-direction:column;gap:10px;border-radius:20px;transition:background .15s">${head}${rows}</div>`; }).join('');
   return topBar('บันทึกการกิน', '', 'today') +
@@ -517,6 +529,29 @@ function vOnboard() {
 }
 
 /* ================= sheets ================= */
+function priceRow(e, s) { const p = priceFor(e.foodId, e.name); const u = priceBase(e).unit;
+  const line = 'border-top:1px solid #F2EEE6;border-bottom:1px solid #F2EEE6;padding:10px 0';
+  const pill = (t) => `<span style="font-size:13px;font-weight:700;background:#FFF3B0;border-radius:14px;padding:5px 12px;white-space:nowrap">${t}</span>`;
+  if (s.pe) return `<div class="row" style="${line};gap:10px"><label for="pe-b" style="flex:1;font-size:15px;font-weight:700">ราคา</label><div class="inp" style="width:124px;height:46px;box-shadow:inset 0 0 0 2px #FFD000"><span style="font-weight:700">฿</span><input id="pe-b" inputmode="decimal" data-input="pe.b" value="${esc(s.b ?? (p && !p.e ? p.b : ''))}" placeholder="${p ? bt(p.b) : ''}" style="width:100%;font-size:18px"></div><span class="mut" style="font-size:14px;white-space:nowrap">/ ${esc(u)}</span></div>`;
+  return `<button data-act="priceEdit" aria-label="แก้ราคา" style="${line};border-left:none;border-right:none;background:none;display:flex;align-items:center;gap:8px;width:100%;text-align:left;min-height:52px"><b style="flex:1;font-size:15px">ราคา</b>${!p ? pill('ใส่ราคา') : p.e ? `<span class="mut" style="font-size:15px">≈ ฿${bt(p.b)}</span>${pill('ใส่ราคาจริง')}` : `<span style="font-size:15px"><b>฿${bt(p.b)}</b> <span class="mut">/ ${esc(u)}</span></span>${pencil()}`}</button>`; }
+/* week spend: total, cheapest protein, what still has no price */
+function costSheet(s, closeBtn) {
+  const today = todayKey(); const days = [...Array(7)].map((_, i) => addDays(s.mon, i)).filter((d) => d <= today);
+  const es = days.flatMap(entriesOn); const c = costSum(es) || { b: 0 }; const dn = Math.max(1, days.filter((d) => entriesOn(d).some(costOf)).length);
+  const g = {}; es.forEach((e) => { const k = priceKey(e); const x = (g[k] = g[k] || { name: e.name, b: 0, p: 0, n: 0, est: false, priced: false }); const cc = costOf(e); x.n++; if (cc) { x.b += cc.b; x.p += e.p; x.est = x.est || cc.est; x.priced = true; } });
+  const all = Object.values(g);
+  const val = all.filter((x) => x.priced && x.p >= 5 * x.n).map((x) => ({ ...x, v: x.b / (x.p / 10) })).sort((a, b) => a.v - b.v).slice(0, 5);
+  const miss = all.filter((x) => !x.priced).sort((a, b) => b.n - a.n).slice(0, 3);
+  const isNow = s.mon === mondayOf(today);
+  return `<div class="row"><span style="flex:1"><span class="small mut" style="display:block">ค่ากิน${isNow ? 'สัปดาห์นี้' : ''} · ${thDate(days[0])} – ${isNow ? 'วันนี้' : thDate(days[days.length - 1])}</span><b style="font-size:28px">฿${fmt(c.b)}</b> <span class="small mut">เฉลี่ย ฿${fmt(c.b / dn)}/วัน</span></span>${closeBtn}</div>
+    ${val.length ? `<span style="font-size:12px;font-weight:700;color:#8A8A85;margin-top:4px">โปรตีน 10 g ละกี่บาท · ถูกสุดก่อน</span>
+    <div>${val.map((x, i) => `<div class="row" style="padding:10px 0;${i ? 'border-top:1px solid #F4F1EA' : ''}"><b style="flex:1;font-size:15px;min-width:0">${esc(x.name)}</b><b style="font-size:15px;white-space:nowrap">${x.est ? '≈ ' : ''}฿${fmt(x.v)}</b></div>`).join('')}</div>` : ''}
+    <span class="small mut" style="line-height:1.55">≈ คือราคาประมาณ แตะของนั้นในบันทึกการกินเพื่อใส่ราคาจริง${miss.length ? '<br>ยังไม่มีราคา: ' + miss.map((x) => esc(x.name)).join(', ') : ''}</span>
+    <button class="btn g" data-act="close" style="height:48px">ปิด</button>`;
+}
+function weekCostLine(days) { const today = todayKey(); const ds = days.filter((d) => d <= today); const c = costSum(ds.flatMap(entriesOn)); if (!c) return '';
+  const dn = Math.max(1, ds.filter((d) => entriesOn(d).some(costOf)).length);
+  return `<button data-act="costOpen" data-m="${days[0]}" style="border:none;background:none;border-top:1px solid #F2EEE6;padding:12px 4px 2px;display:flex;align-items:center;gap:8px;width:100%;text-align:left;color:var(--ink)"><span style="flex:1;font-size:14px"><b>ค่ากิน ฿${fmt(c.b)}</b> <span class="mut">· ฿${fmt(c.b / dn)}/วัน</span></span>${chev('r', 16)}</button>`; }
 function sheetHtml() {
   const s = S.sheet; if (!s) return '';
   if (s.type === 'celebrate') return celebrateHtml(s);
@@ -549,10 +584,12 @@ function sheetHtml() {
       <div><div style="display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--g)"><span style="width:${db.profile.watchPct * 100}%;background:var(--y)"></span></div><div class="row small mut" style="justify-content:space-between;margin-top:6px"><span><b style="color:var(--ink)">+${credit}</b> เข้าโควต้าวันนี้ (${Math.round(db.profile.watchPct * 100)}%)</span><span>เผื่อ Watch นับเกิน</span></div></div>
       <div class="grid3" style="gap:8px">${keys}</div><button class="btn" data-act="watchSave">บันทึก</button>`);
   }
+  if (s.type === 'cost') return wrap(costSheet(s, closeBtn));
   if (s.type === 'edit') {
     const e = db.entries.find((x) => x.id === s.id); if (!e) return '';
     const q = s.qty ?? e.qty; const slot = s.slot ?? e.slot;
     return wrap(`<div class="row">${iconBox(e.icon, 30, 52, 18)}<span style="flex:1"><b style="font-size:19px">${esc(e.name)}</b><span class="small mut" style="display:block">${esc(e.unitLabel)} · ${fmt(e.k)} kcal</span></span>${closeBtn}</div>
+      ${priceRow(e, s)}
       <div class="row"><b style="flex:1;font-size:15px">จำนวน</b><button class="step" data-act="editQ" data-d="-0.5" aria-label="ลด">−</button><b style="width:44px;text-align:center;font-size:19px">${q}</b><button class="step" data-act="editQ" data-d="0.5" aria-label="เพิ่ม">+</button></div>
       <div><b style="font-size:15px">ช่วงเวลา</b><div class="grid3" style="grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:8px">${SLOTS.map((x) => `<button data-act="editSlot" data-v="${x.id}" style="border:none;border-radius:16px;padding:8px 0;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:${slot === x.id ? 700 : 600};background:${slot === x.id ? '#FFF3B0;box-shadow:0 0 0 2px #FFD000' : 'var(--g)'}">${slotSvg(x.id)}${x.name}</button>`).join('')}</div></div>
       <div style="display:grid;grid-template-columns:1fr 2fr;gap:10px"><button class="btn danger" data-act="editDel">ลบ</button><button class="btn" data-act="editSave">บันทึกการแก้ไข</button></div>`);
@@ -1225,7 +1262,7 @@ function builderResults() {
     (singles.length ? `<div class="card" style="margin:0;padding:0;overflow:hidden">${singles.slice(0, 10).map(row).join('')}</div>` : '') + create;
 }
 function vBuild() {
-  const tray = S.tray || []; const slot = S.bslot || slotNow(); const n = plateNutr(tray); const left = goalOf(S.bdate || todayKey()) - totals(S.bdate || todayKey()).k - n.k;
+  const tray = S.tray || []; const slot = S.bslot || slotNow(); const n = plateNutr(tray); const tc = costSum(tray.map((t) => ({ foodId: t.foodId, qty: t.qty, grams: t.grams, name: (resolveFood(t.foodId) || {}).name }))); const left = goalOf(S.bdate || todayKey()) - totals(S.bdate || todayKey()).k - n.k;
   const chips = tray.map((t, i) => { const f = resolveFood(t.foodId); return `<span style="display:inline-flex;align-items:center;gap:4px;background:#fff;border-radius:18px;padding:3px 4px 3px 3px">${iconBox(f.icon, 16, 28, 14)}<span style="font-size:13px;font-weight:700;max-width:96px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(f.name)}</span><button data-act="trayQ" data-i="${i}" data-d="-1" aria-label="ลด" style="border:none;width:22px;height:22px;border-radius:11px;background:var(--g);font-weight:700">−</button><b style="font-size:12px;min-width:18px;text-align:center">${f.kind === 'sized' ? t.grams + 'g' : t.qty}</b><button data-act="trayQ" data-i="${i}" data-d="1" aria-label="เพิ่ม" style="border:none;width:22px;height:22px;border-radius:11px;background:var(--y);font-weight:700">+</button></span>`; }).join('');
   const slots = SLOTS.map((s) => `<button data-act="bslot" data-v="${s.id}" style="border:none;padding:5px 9px;border-radius:14px;font-size:12px;font-weight:700;${s.id === slot ? 'background:var(--y)' : 'background:var(--g);color:var(--mut)'}">${s.name}</button>`).join('');
   return topBar('ประกอบจาน', S.bdate && S.bdate !== todayKey() ? 'บันทึกลง ' + thDate(S.bdate) : 'แตะของที่กิน แล้วกดบันทึกครั้งเดียว', S.bback || 'today') +
@@ -1234,7 +1271,7 @@ function vBuild() {
     <div style="margin:10px 16px 0;position:relative"><label class="sr" for="bq">ค้นหาอาหาร</label><input id="bq" class="search" style="height:50px" placeholder="พิมพ์ค้นหา เช่น ไรซ์, นม, กะเพรา" value="${esc(S.bq || '')}" autocomplete="off" data-input="bq"></div>
     <div id="bres" style="margin:12px 16px 0;display:flex;flex-direction:column;gap:8px;padding-bottom:110px">${builderResults()}</div>
     <div style="position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:#fff;border-radius:28px 28px 0 0;padding:12px 16px calc(18px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px;box-shadow:0 -6px 20px rgba(31,31,31,.08);z-index:20">
-      <span style="flex:1"><span class="small mut" style="display:block">${tray.length} อย่าง · ${SLOTS.find((s) => s.id === slot).name}</span><b style="font-size:18px">${fmt(n.k)} kcal</b> <span class="small mut">· เหลือ ${fmt(left)}</span></span>
+      <span style="flex:1;min-width:0"><b style="font-size:18px;display:block">${fmt(n.k)} kcal${tc ? ' · ' + baht(tc) : ''}</b><span class="small mut">${!tray.length ? 'แตะของที่กินเพื่อใส่จาน' : left >= 0 ? 'กินจานนี้แล้ว วันนี้ยังกินได้อีก ' + fmt(left) + ' kcal' : 'กินจานนี้แล้ว จะเกินเป้าวันนี้ ' + fmt(-left) + ' kcal'}</span></span>
       <button class="btn" style="width:auto;padding:0 28px" data-act="traySave" ${tray.length ? '' : 'disabled style="opacity:.4;width:auto;padding:0 28px"'}>บันทึก</button></div>`;
 }
 function refreshBuild() { const r = document.getElementById('bres'); if (r) r.innerHTML = builderResults(); }
@@ -1277,7 +1314,7 @@ function weekKcalCard(days) {
   return `<div class="card" style="padding:12px 10px;display:flex;flex-direction:column;gap:10px">
     <div class="row" style="gap:8px;padding:0 2px">${stat(avg ? fmt(avg) : '–', 'kcal เฉลี่ย/วัน' + (avg ? (avg <= okOf(today) ? ' · ในเป้า ✓' : ' · เกินนิด') : ''), 'var(--yll)')}${stat(exWeek(days[0]).moved + ' วัน', 'ที่ได้ขยับ 💪', 'var(--g)')}</div>
     <div class="row" style="gap:2px;align-items:stretch;position:relative"><span style="position:absolute;left:0;right:0;top:${lineY}px;border-top:2px dashed #E6B800"></span><span style="position:absolute;right:0;top:${lineY - 14}px;font-size:10px;font-weight:700;color:#B38F00;background:#fff;padding:0 3px;z-index:2">${fmt(goalOf(today))}</span>${cols}</div>
-    <div class="row small mut" style="gap:12px;font-size:11px;padding:8px 4px 0;border-top:1px solid #F2EEE6;flex-wrap:wrap">${leg('#FFD000', 'ไม่เกิน ' + fmt(okOf(today)))}${leg('#FF8A65', 'เกิน')}${leg('#FDE7EE', 'มีประจำเดือน')}<span class="row" style="gap:5px">${SKIN_DOT(8)}มีสิว</span></div></div>`;
+    <div class="row small mut" style="gap:12px;font-size:11px;padding:8px 4px 0;border-top:1px solid #F2EEE6;flex-wrap:wrap">${leg('#FFD000', 'ไม่เกิน ' + fmt(okOf(today)))}${leg('#FF8A65', 'เกิน')}${leg('#FDE7EE', 'มีประจำเดือน')}<span class="row" style="gap:5px">${SKIN_DOT(8)}มีสิว</span></div>${weekCostLine(days)}</div>`;
 }
 
 /* ---- overview: month ---- */
@@ -1870,7 +1907,10 @@ const A = {
   checkSpecial: () => { const d = S.sheet.date; markDay(d, 'special'); },
   editQ: (el) => { const e = db.entries.find((x) => x.id === S.sheet.id); S.sheet.qty = Math.max(0.5, (S.sheet.qty ?? e.qty) + Number(el.dataset.d)); renderLayer(); },
   editSlot: (el) => { S.sheet.slot = el.dataset.v; renderLayer(); },
-  editSave: () => { const e = db.entries.find((x) => x.id === S.sheet.id); const q = S.sheet.qty ?? e.qty; const ratio = q / e.qty; Object.assign(e, { qty: q, k: r1(e.k * ratio), p: r1(e.p * ratio), f: r1(e.f * ratio), slot: S.sheet.slot ?? e.slot, unitLabel: e.grams ? Math.round(e.grams * ratio) + ' g' : q + ' ' + e.unitLabel.split(' ').slice(1).join(' '), grams: e.grams ? Math.round(e.grams * ratio) : null, editedAt: new Date().toISOString() }); save(); closeSheet(); render(); },
+  priceEdit: () => { S.sheet.pe = true; renderLayer(); const i = document.getElementById('pe-b'); if (i) i.focus(); },
+  costOpen: (el) => openSheet({ type: 'cost', mon: el.dataset.m }),
+  editSave: () => { const e0 = db.entries.find((x) => x.id === S.sheet.id); if (e0 && S.sheet.pe && S.sheet.b != null) { const v = num(S.sheet.b); db.prices = db.prices || {}; if (v > 0) db.prices[priceKey(e0)] = { b: v, at: todayKey() }; else if (String(S.sheet.b).trim() === '') delete db.prices[priceKey(e0)]; }
+    const e = db.entries.find((x) => x.id === S.sheet.id); const q = S.sheet.qty ?? e.qty; const ratio = q / e.qty; Object.assign(e, { qty: q, k: r1(e.k * ratio), p: r1(e.p * ratio), f: r1(e.f * ratio), slot: S.sheet.slot ?? e.slot, unitLabel: e.grams ? Math.round(e.grams * ratio) + ' g' : q + ' ' + e.unitLabel.split(' ').slice(1).join(' '), grams: e.grams ? Math.round(e.grams * ratio) : null, editedAt: new Date().toISOString() }); save(); closeSheet(); render(); },
   editDel: () => { db.entries = db.entries.filter((x) => x.id !== S.sheet.id); save(); closeSheet(); render(); },
   undo: () => undo(S.toast.undoId),
   dsel: (el) => { S.dsel = el.dataset.d; render(); },
