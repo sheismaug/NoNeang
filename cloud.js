@@ -47,7 +47,7 @@ const Cloud = {
       const body = db.body.filter((b) => b.date >= from).sort((a, b) => a.date.localeCompare(b.date)).map((b) => ({ d: b.date, w: b.weight ?? null, ws: b.waist ?? null }));
       const since = addDays(k, -69); const hm = (iso) => { try { const x = new Date(iso); return String(x.getHours()).padStart(2, '0') + ':' + String(x.getMinutes()).padStart(2, '0'); } catch (e) { return null; } };
       const meals = db.entries.filter((e) => e.date >= since && e.date <= k).sort((a, b) => (a.date + (a.createdAt || '')).localeCompare(b.date + (b.createdAt || '')))
-        .map((e) => ({ d: e.date, s: e.slot, t: e.createdAt ? hm(e.createdAt) : null, n: e.name, c: e.cat || null, q: e.qty, u: e.unitLabel || '', k: Math.round(e.k), p: Math.round(e.p), f: Math.round(e.f), est: e.src === 'est' }));
+        .map((e) => ({ d: e.date, s: e.slot, t: e.createdAt ? hm(e.createdAt) : null, n: e.name, c: e.cat || null, q: e.qty, u: e.unitLabel || '', k: Math.round(e.k), p: Math.round(e.p), f: Math.round(e.f), est: e.src === 'est', ...(() => { try { const x = costOf(e); return x ? { b: Math.round(x.b * 10) / 10, be: x.est ? 1 : 0 } : {}; } catch (er) { return {}; } })() }));
       const ex = (db.workouts || []).filter((w) => w.date >= since && w.date <= k).sort((a, b) => a.date.localeCompare(b.date))
         .map((w) => ({ d: w.date, t: w.type, min: w.min || null, n: w.name || null }));
       const pf = db.profile || {};
@@ -56,7 +56,7 @@ const Cloud = {
       let cycle = null; try { cycle = { periods: periodSpans().filter((x) => x.start >= from).map((x) => ({ s: x.start, e: x.end })), next: periodNext() }; } catch (e) {}
       const skin = (db.skin || []).filter((x) => x.date >= from && x.date <= k).sort((a, b) => a.date.localeCompare(b.date)).map((x) => ({ d: x.date, a: x.area, c: x.count }));
       const sleep = Object.keys(db.sleep || {}).filter((d) => d >= from && d <= k).sort().map((d) => { const x = db.sleep[d]; return { d, b: x.bed, w: x.wake, m: sleepMin(x), wk: x.woke ? 1 : 0 }; });
-      return { v: 9, days, body, meals, ex, exGoal: db.exGoal || null, profile, energy, cycle, skin, sleep };
+      return { v: 10, days, body, meals, ex, exGoal: db.exGoal || null, profile, energy, cycle, skin, sleep };
     } catch (e) { return null; }
   },
   queue() {
