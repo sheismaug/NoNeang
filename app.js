@@ -381,14 +381,15 @@ function vLog() {
     const head = `<div class="row" style="position:relative"><span class="ic" style="width:34px;height:34px;border-radius:17px;background:#fff;box-shadow:0 3px 10px rgba(31,31,31,.1)">${slotSvg(s.id)}</span><span class="badge" style="background:var(--g);color:var(--ink);font-size:12px">${s.name}</span><span class="small mut">${pad(s.from % 24)}:00–${s.to >= 24 ? 'ดึก' : pad(s.to) + ':00'}</span><span style="flex:1"></span><button class="step" style="background:var(--yl);width:36px;height:36px" data-act="logAdd" data-slot="${s.id}" aria-label="เพิ่มช่วง${s.name}">+</button></div>`;
     const rows = es.map((e) => `<button data-act="sheet" data-type="edit" data-id="${e.id}" data-drag="${e.id}" style="-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;margin-left:44px;border:none;background:#fff;border-radius:18px;box-shadow:0 6px 16px rgba(31,31,31,.08);min-height:56px;padding:0 14px 0 9px;display:flex;align-items:center;gap:10px;text-align:left;width:calc(100% - 44px)">${iconBox(e.icon, 22, 38, 13)}<span style="flex:1"><b style="font-size:15px">${esc(e.name)}</b><span class="small mut" style="display:block">${esc(e.unitLabel)}${e.src === 'est' ? ' · ค่าประมาณ' : ''}</span></span><b>${fmt(e.k)}</b><span class="small mut">kcal</span>${pencil()}</button>`).join('');
     return `<div data-slotzone="${s.id}" style="display:flex;flex-direction:column;gap:10px;border-radius:20px;transition:background .15s">${head}${rows}</div>`; }).join('');
-  return topBar('บันทึกการกิน', '', 'today') +
+  return topBar('บันทึกรายวัน', '', 'today') +
     `<div class="card" style="padding:8px 6px"><div style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px">${[...Array(8)].map((_, i) => { const d = addDays(todayKey(), i - 7); const on = d === k; const has = entriesOn(d).length > 0; return `<button data-act="logPick" data-d="${d}" aria-pressed="${on}" aria-label="${thDate(d)}" style="border:none;background:none;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:3px"><span style="font-size:11px;color:var(--mut);font-weight:600">${d === todayKey() ? 'วันนี้' : TH_DAY[parseKey(d).getDay()]}</span><span style="width:34px;height:34px;border-radius:17px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;${on ? 'background:var(--ink);color:#fff' : ''}">${parseKey(d).getDate()}</span><span style="width:5px;height:5px;border-radius:3px;background:${has ? '#FFB800' : 'transparent'}"></span></button>`; }).join('')}</div></div>
-    <div style="margin:12px 20px 0"><b style="font-size:19px">${dayName(k)}</b>${k !== todayKey() ? ' <span class="small mut">' + thDate(k) + '</span>' : ''}</div>
+    <div style="margin:14px 20px 0"><b style="font-size:21px">${k === todayKey() ? 'วันนี้' : dayName(k) + 'เกิดอะไรขึ้นบ้าง'}</b>${k !== todayKey() ? ' <span class="small mut" style="display:block">' + thDate(k) + '</span>' : ''}</div>
     <div style="margin:10px 20px 0">${shiftChip(k)}</div>
+    ${sleepInline(k)}
     <div class="row" style="margin:14px 20px 0;justify-content:space-between"><span class="mut">รวม <b style="color:var(--ink);font-size:18px">${fmt(t.k)}</b> / ${fmt(goal)} kcal${entriesOn(k).length ? '<span class="small" style="display:block;font-size:11px">กดค้างที่รายการแล้วลาก เพื่อย้ายมื้อ</span>' : ''}</span>${st === 'done' ? '<span class="badge" style="background:var(--greenL)">ครบแล้ว ✓</span>' : st === 'special' ? `<span class="badge" style="background:#FFE8F3">${svgI('cake', 14)} มื้อพิเศษ</span>` : ''}</div>
     <div style="margin:14px 16px 0;position:relative;display:flex;flex-direction:column;gap:10px"><div style="position:absolute;left:16px;top:18px;bottom:18px;width:2px;background:#EFEFEC"></div>${items}</div>
     ${logExCard(k)}
-    ${skinRow(k)}
+    ${skinRow(k, false, true)}
     ${!LOGGED(k) && entriesOn(k).length ? `<div class="grid2" style="margin:18px 16px 0;gap:8px"><button class="btn" data-act="dayDone" data-date="${k}">จดครบแล้ว ✓</button><button class="btn w" data-act="daySpecial" data-date="${k}" style="font-size:14px">${svgI('cake', 18)} วันมื้อพิเศษ</button></div>` : !LOGGED(k) && k < todayKey() ? `<div style="margin:18px 16px 0"><button class="btn w" data-act="daySpecial" data-date="${k}" style="font-size:14px;width:100%">${svgI('cake', 18)} วันมื้อพิเศษ · ไม่ได้จด</button></div>` : ''}
     ${LOGGED(k) ? `<div style="margin:14px 16px 0;text-align:center"><button class="link" data-act="dayUndo" data-date="${k}">ยกเลิกสถานะ "${st === 'special' ? 'มื้อพิเศษ' : 'ครบแล้ว'}"</button></div>` : ''}` + nav();
 }
@@ -584,7 +585,6 @@ function sheetHtml() {
     return wrap(`<div class="row"><b style="flex:1;font-size:19px">บันทึกลงมื้อไหน?</b>${closeBtn}</div>
       <div style="display:flex;flex-direction:column;gap:8px">${SLOTS.map((x) => `<button data-act="homeSlotPick" data-v="${x.id}" style="border:none;border-radius:18px;min-height:56px;padding:0 14px;display:flex;align-items:center;gap:12px;background:${x.id === cur ? '#FFF3B0;box-shadow:0 0 0 2px #FFD000' : 'var(--g)'}"><span class="ic" style="width:36px;height:36px;border-radius:18px;background:#fff">${slotSvg(x.id)}</span><b style="flex:1;text-align:left;font-size:16px">${x.name}</b><span class="small mut">${x.id === slotNow() ? 'ตอนนี้' : ''}</span></button>`).join('')}</div>`);
   }
-  if (s.type === 'move') return moveSheet(s, wrap, closeBtn);
   if (s.type === 'walk') {
     const P = db.exPrefs; const m = s.min ?? P.walkMin; const opts = [20, 30, 45, 60]; const custom = !opts.includes(m);
     return wrap(`<div class="row">${iconBox('shoe', 28, 52)}<span style="flex:1"><b style="font-size:19px;display:block">เดินลู่${!S.exDate || S.exDate === todayKey() ? 'วันนี้' : ' ' + thDate(S.exDate)} กี่นาที?</b><span class="small mut">เลือกไว้ให้ตามครั้งล่าสุด</span></span>${closeBtn}</div>
@@ -605,11 +605,12 @@ function sheetHtml() {
       ${exOn(S.exDate || todayKey()).length ? '<button class="link" data-act="exManage">ดู/ลบที่บันทึกวันนั้น</button>' : ''}`);
   }
   if (s.type === 'exDone') {
-    const w = db.workouts.find((x) => x.id === s.id); const wk = exWeek(mondayOf(w.date));
-    const sub = w.type === 'walk' ? w.min + ' นาที' + (w.incline != null ? ' · ชัน ' + w.incline + ' · ' + w.speed : '') : w.type === 'weight' ? '1 ชั่วโมง' : esc(w.name || 'อื่นๆ') + (w.min ? ' · ' + w.min + ' นาที' : '');
-    return wrap(`<div style="display:flex;flex-direction:column;align-items:center;gap:4px"><span style="position:relative;display:block">${mascot('proud', 116)}<span style="position:absolute;right:-16px;top:2px;transform:rotate(18deg)">${svgI(exIcon(w.type), 44)}</span></span><b style="font-size:23px;margin-top:6px">ครบเป้าสัปดาห์แล้ว!</b>${w.date !== todayKey() ? '<span class="badge" style="background:var(--g);color:var(--ink)">บันทึกลง ' + thDate(w.date) + '</span>' : ''}<span class="small mut" style="font-size:14px">${w.type === 'weight' || w.type === 'walk' ? EX_NAME[w.type] : ''} ${sub}</span></div>
-      <div style="background:#FFFBEB;border-radius:22px;padding:14px 16px;display:flex;flex-direction:column;gap:10px"><span class="small" style="font-weight:700;color:var(--mut)">${mondayOf(w.date) === mondayOf(todayKey()) ? 'สัปดาห์นี้' : 'สัปดาห์ ' + thDate(mondayOf(w.date))}</span>${exProgress(wk)}<span class="small" style="text-align:center;font-weight:700;color:#3E7A4E">${exDoneMsg(w, wk)}</span></div>
-      <button class="btn" data-act="close">เย้ 🎉</button><button class="link" data-act="exUndo" data-id="${w.id}">กดผิด · ลบอันนี้</button>`);
+    const w = db.workouts.find((x) => x.id === s.id); const wk = exWeek(mondayOf(w.date)); const mon = mondayOf(w.date);
+    const sub = (w.min ? w.min + ' นาที' : '') + (w.type === 'walk' && w.incline != null ? ' · ชัน ' + w.incline + ' · ความเร็ว ' + w.speed : '');
+    const what = w.type === 'weight' || w.type === 'walk' ? EX_NAME[w.type] : esc(w.name || 'ออกกำลัง');
+    return wrap(`<div style="display:flex;flex-direction:column;align-items:center;gap:4px"><span style="position:relative;display:block">${mascot('proud', 116)}<span style="position:absolute;right:-16px;top:2px;transform:rotate(18deg)">${svgI(exIcon(w.type), 44)}</span></span><b style="font-size:23px;margin-top:6px">บันทึก${what}แล้ว!</b><span class="badge" style="background:${w.date === todayKey() ? 'var(--g)' : '#FFF3B0'};color:var(--ink)">${w.date === todayKey() ? 'ของวันนี้' : 'ของ' + dayName(w.date) + (w.date === addDays(todayKey(), -1) ? ' · ' + thDate(w.date) : '')}</span>${sub ? `<span class="small mut" style="font-size:14px">${sub}</span>` : ''}</div>
+      <div style="background:#FFFBEB;border-radius:22px;padding:14px 16px;display:flex;flex-direction:column;gap:10px"><span class="small" style="font-weight:700;color:var(--mut)">${mon === mondayOf(todayKey()) ? 'สัปดาห์นี้' : 'สัปดาห์นั้น'} · ${thDate(mon).replace(/^[^ ]+ /, '')} – ${thDate(addDays(mon, 6)).replace(/^[^ ]+ /, '')}</span>${exProgress(wk)}<span class="small" style="text-align:center;font-weight:700;color:#3E7A4E">${exDoneMsg(w, wk)}</span></div>
+      <button class="btn" data-act="close">โอเค</button><button class="link" data-act="exUndo" data-id="${w.id}">บันทึกผิด · ลบรายการนี้</button>`);
   }
   if (s.type === 'exManage') {
     const md = s.date || todayKey(); const on = exOn(md);
@@ -1344,10 +1345,10 @@ function skinFace(area, on) {
 /* one tap per area: none → 1 → 2-3 → เยอะ → none */
 const skinOn = (k) => (db.skin || []).filter((x) => x.date === k);
 const SKIN_DOT = (sz = 8) => `<span aria-hidden="true" style="display:inline-block;width:${sz}px;height:${sz}px;border-radius:50%;background:#1F1F1F;flex-shrink:0"></span>`;
-function skinRow(k = todayKey(), bare = false) {
+function skinRow(k = todayKey(), bare = false, noSleep = false) {
   const on = skinOn(k); const isT = k === todayKey();
   const btn = ([v, l]) => { const e = on.find((x) => x.area === v); return `<button data-act="skinTap" data-v="${v}" data-d="${k}" aria-label="${l}${e ? ' ' + SKIN_N[e.count] : ''}" style="flex:1;min-width:0;border:none;border-radius:18px;padding:8px 2px 6px;background:${e ? '#FFF3B0' : 'transparent'};display:flex;flex-direction:column;align-items:center;gap:3px;position:relative">${skinFace(v, !!e)}<span style="font-size:12px;font-weight:${e ? 700 : 500};color:${e ? '#1F1F1F' : '#8A8A8A'};white-space:nowrap">${l}</span>${e ? `<span style="position:absolute;top:2px;right:6px;background:#1F1F1F;color:#fff;border-radius:9px;font-size:10px;font-weight:700;padding:1px 6px">${e.count === 1 ? '1' : e.count === 2 ? '2-3' : 'เยอะ'}</span>` : ''}</button>`; };
-  return `<div ${bare ? 'style="border-top:1px solid #F2EEE6;padding-top:12px"' : 'class="card" style="margin-top:10px;padding:10px 12px 8px"'}>${sleepLine(k)}<div class="row" style="justify-content:space-between;align-items:baseline;padding:0 4px"><b style="font-size:14px">${isT ? 'สิววันนี้' : 'สิว' + (bare ? '' : ' ' + thDate(k))}</b><span class="small mut">${on.length ? 'แตะซ้ำเพื่อเพิ่ม · แตะจนหายเพื่อลบ' : 'มีสิวขึ้น แตะตรงที่ขึ้น'}</span></div>
+  return `<div ${bare ? 'style="border-top:1px solid #F2EEE6;padding-top:12px"' : 'class="card" style="margin-top:10px;padding:10px 12px 8px"'}>${noSleep ? '' : sleepLine(k)}<div class="row" style="justify-content:space-between;align-items:baseline;padding:0 4px"><b style="font-size:14px">${isT ? 'สิววันนี้' : 'สิว' + (bare ? '' : ' ' + thDate(k))}</b><span class="small mut">${on.length ? 'แตะซ้ำเพื่อเพิ่ม · แตะจนหายเพื่อลบ' : 'มีสิวขึ้น แตะตรงที่ขึ้น'}</span></div>
     <div class="row" style="gap:4px;margin-top:6px">${Object.entries(SKIN_AREA).map(btn).join('')}</div></div>`;
 }
 
@@ -1372,6 +1373,14 @@ function sleepGuess(k) {
 }
 function openSleep(k, ask = false) { const e = sleepOf(k); const g = e ? null : sleepGuess(k);
   openSheet({ type: 'sleep', ask, date: k, bed: e ? e.bed : g.bed, wake: e ? e.wake : g.wake, woke: e ? !!e.woke : false, why: e ? '' : g.why, had: !!e }); }
+function sleepInline(k) {
+  const s = sleepOf(k); const g = s || sleepGuess(k); const v = (f) => (S.slp && S.slp.d === k && S.slp[f]) || g[f];
+  const st = (f, l) => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px"><span class="small mut">${l}</span><div class="row" style="gap:4px"><button class="step" data-act="slpStep" data-f="${f}" data-v="-15" data-d="${k}" aria-label="${l} ถอย 15 นาที" style="width:32px;height:32px">−</button><b style="font-size:18px;width:58px;text-align:center;color:${s ? 'var(--ink)' : '#9A9A9A'}">${v(f)}</b><button class="step" data-act="slpStep" data-f="${f}" data-v="15" data-d="${k}" aria-label="${l} เพิ่ม 15 นาที" style="width:32px;height:32px">+</button></div></div>`;
+  const dur = sleepMin({ bed: v('bed'), wake: v('wake') });
+  return `<div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="row"><span class="ic" style="width:30px;height:30px;border-radius:15px;background:#ECE9FC">${SLEEP_IC()}</span><b style="flex:1;font-size:15px">นอน${k === todayKey() ? 'เมื่อคืน' : 'คืนก่อน'}</b><span class="small ${s ? '' : 'mut'}" style="font-weight:700">${s ? 'หลับ ' + durTxt(dur) : 'ยังไม่ได้จด'}</span></div>
+    <div class="row">${st('bed', 'เข้านอน')}${st('wake', 'ตื่น')}</div>
+    ${s ? `<button data-act="slpWoke" data-d="${k}" style="border:none;background:none;align-self:center;font-size:13px;color:${s.woke ? 'var(--ink)' : '#8A8A8A'};font-weight:${s.woke ? 700 : 500}">${s.woke ? '✓ ' : ''}ตื่นกลางดึกแล้วหลับต่อไม่ได้</button>` : `<button class="btn w" data-act="slpSave" data-d="${k}" style="min-height:44px;font-size:14px">บันทึก ${durTxt(dur)}</button>`}</div>`;
+}
 function sleepLine(k = todayKey()) {
   const s = sleepOf(k); const isT = k === todayKey(); const miss = isT ? sleepMissing().filter((d) => d !== k).length : 0;
   const ic = `<span class="ic" style="width:30px;height:30px;border-radius:15px;background:#ECE9FC;position:relative">${SLEEP_IC()}${s ? '' : '<span style="position:absolute;top:-1px;right:-1px;width:9px;height:9px;border-radius:5px;background:#1F1F1F;border:2px solid #fff"></span>'}</span>`;
@@ -1393,23 +1402,6 @@ const EX_NAME = { weight: 'เวท', walk: 'เดินลู่', pilates: '
 const exIcon = (t) => (t === 'weight' ? 'dumbbell' : t === 'walk' ? 'shoe' : 'spa');
 const exOn = (d) => (db.workouts || []).filter((w) => w.date === d);
 const dayName = (d) => (d === todayKey() ? 'วันนี้' : d === addDays(todayKey(), -1) ? 'เมื่อวาน' : thDate(d));
-const exLabel = (w) => esc(w.name || EX_NAME[w.type]) + (w.min ? ' ' + w.min + ' นาที' : '');
-/* one sheet for every exercise log: pick the day, see what that day already has, pick the type, save */
-function moveSheet(s, wrap, closeBtn) {
-  const d = s.date || todayKey(); const ty = s.ty || 'walk'; const on = exOn(d); const P = db.exPrefs;
-  const tabs = `<div class="grid3" style="gap:4px;background:var(--g);border-radius:18px;padding:4px;flex-shrink:0">${[-2, -1, 0].map((o) => { const k = addDays(todayKey(), o); return `<button data-act="moveDay" data-d="${k}" aria-pressed="${k === d}" style="border:none;padding:9px 0;border-radius:14px;font-size:14px;font-weight:700;${k === d ? 'background:#fff;box-shadow:0 2px 6px rgba(31,31,31,.08)' : 'background:none;color:var(--mut)'}">${o === 0 ? 'วันนี้' : o === -1 ? 'เมื่อวาน' : thDate(k)}</button>`; }).join('')}</div>`;
-  const had = on.length ? `<div style="display:flex;flex-direction:column;gap:6px"><span class="small mut">${dayName(d)}บันทึกไว้แล้ว</span>${on.map((w) => `<div class="row" style="gap:10px;background:var(--g);border-radius:16px;padding:6px 6px 6px 10px">${svgI(exIcon(w.type), 18)}<b style="flex:1;font-size:14px">${exLabel(w)}</b><button data-act="moveDel" data-id="${w.id}" aria-label="ลบ ${exLabel(w)}" style="border:none;background:#fff;border-radius:14px;height:30px;padding:0 10px;font-size:12px;font-weight:700">ลบ</button></div>`).join('')}</div>` : '';
-  const types = `<div class="grid3" style="gap:8px">${[['weight', 'เวท'], ['walk', 'เดินลู่'], ['other', 'อื่นๆ']].map(([t, l]) => `<button data-act="moveTy" data-v="${t}" aria-pressed="${ty === t}" style="border:none;border-radius:18px;height:52px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:15px;font-weight:700;background:${ty === t ? '#FFF3B0;box-shadow:0 0 0 2px #FFD000' : 'var(--g)'}">${svgI(exIcon(t), 20)}${l}</button>`).join('')}</div>`;
-  const minChips = (opts, m) => `<div class="grid3" style="grid-template-columns:repeat(${opts.length + 1},minmax(0,1fr));gap:8px">${opts.map((v) => `<button data-act="moveMin" data-v="${v}" style="height:52px;border:none;border-radius:16px;background:${m === v ? 'var(--y)' : 'var(--g)'};display:flex;flex-direction:column;align-items:center;justify-content:center"><b style="font-size:18px;line-height:1">${v}</b><span style="font-size:11px;color:var(--mut)">นาที</span></button>`).join('')}<input data-input="sheet.minTxt" inputmode="numeric" aria-label="ใส่นาทีเอง" placeholder="อื่นๆ" value="${m && !opts.includes(m) ? m : ''}" style="height:52px;border-radius:16px;border:${m && !opts.includes(m) ? '2px solid #FFD000' : '1.5px dashed #CFCFCF'};text-align:center;font-size:16px;font-weight:700;min-width:0"></div>`;
-  let detail = ''; let m = s.min;
-  if (ty === 'weight') { m = m ?? 60; detail = minChips([45, 60, 90], m); }
-  if (ty === 'walk') { m = m ?? P.walkMin; detail = minChips([20, 30, 45, 60], m) + (s.edit ? `<div class="grid2" style="gap:8px"><div class="field"><label for="w-inc">ความชัน</label><input id="w-inc" inputmode="decimal" data-input="sheet.inc" value="${s.inc ?? P.incline ?? ''}" style="height:46px;border-radius:14px;border:2px solid #FFD000;text-align:center;font-size:16px;font-weight:700"></div><div class="field"><label for="w-sp">ความเร็ว</label><input id="w-sp" inputmode="decimal" data-input="sheet.sp" value="${s.sp ?? P.speed ?? ''}" style="height:46px;border-radius:14px;border:2px solid #FFD000;text-align:center;font-size:16px;font-weight:700"></div></div>`
-    : `<div class="row small mut" style="gap:6px">ชัน ${P.incline ?? '-'} · ความเร็ว ${P.speed ?? '-'}<button data-act="walkEdit" style="border:none;background:none;padding:4px;font-size:12px;color:var(--ink);text-decoration:underline">แก้</button></div>`); }
-  if (ty === 'other') { const recent = [...new Set(['พิลาทีส', ...(db.workouts || []).filter((w) => w.type === 'other').map((w) => w.name)])].slice(0, 5);
-    detail = `<div class="row" style="gap:8px;flex-wrap:wrap">${recent.map((n) => `<button class="chip ${s.name === n ? 'on' : ''}" data-act="otherPick" data-v="${esc(n)}">${esc(n)}</button>`).join('')}</div><input data-input="sheet.name" value="${esc(s.name || '')}" placeholder="หรือพิมพ์เอง เช่น ว่ายน้ำ, โยคะ" aria-label="ชื่อกิจกรรม" style="height:48px;border-radius:16px;border:2px solid #FFD000;padding:0 14px;font-size:16px;flex-shrink:0">` + minChips([30, 45, 60], m); }
-  return wrap(`${tabs}<div class="row"><b style="flex:1;font-size:20px">ขยับ${dayName(d) === 'วันนี้' ? 'วันนี้' : ' ' + dayName(d)}</b>${closeBtn}</div>${had}${types}${detail}
-    <button class="btn" data-act="moveSave" style="flex-shrink:0">บันทึกลง${dayName(d)}</button>`);
-}
 function exWeek(mon) {
   const end = addDays(mon, 6); const ws = (db.workouts || []).filter((w) => w.date >= mon && w.date <= end);
   return { weight: ws.filter((w) => w.type === 'weight').length, walk: ws.filter((w) => w.type === 'walk').reduce((a, w) => a + (w.min || 0), 0), other: ws.filter((w) => w.type !== 'weight' && w.type !== 'walk'), moved: new Set(ws.map((w) => w.date)).size, list: ws };
@@ -1437,11 +1429,15 @@ function exWeekCard(mon) {
   const done = w.weight >= g.weight && w.walk >= g.walk ? '<span class="small" style="text-align:center;font-weight:700;color:#3E7A4E">ครบเป้าสัปดาห์นี้แล้ว เก่งมาก! 🎉</span>' : '';
   return `<div class="card" style="display:flex;flex-direction:column;gap:12px">${head}${exProgress(w)}${others}${done}</div>`;
 }
+/* day page: log exercise right in the card. A chip saves at once; tap the lit chip again to remove it */
 function logExCard(d) {
-  const on = exOn(d); const chip = (act, ic, l) => `<button data-act="${act}" data-date="${d}" style="flex:1;height:42px;border-radius:21px;border:1.5px solid #E8E2D0;background:#fff;display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;font-weight:700">${iconBox(ic, 17, 26)}${l}</button>`;
-  return `<div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="row"><b style="flex:1;font-size:15px;white-space:nowrap">ออกกำลัง</b>${on.length ? '' : '<span class="small mut">ยังไม่ได้บันทึก</span>'}</div>
-    ${on.length ? `<div class="row" style="gap:6px;flex-wrap:wrap">${on.map((w) => `<span class="badge" data-act="exManageAt" data-date="${d}" role="button" style="background:#FFE6D6;color:var(--ink);display:inline-flex;align-items:center;gap:4px">${svgI(exIcon(w.type), 14)}${esc(w.name || EX_NAME[w.type])}${w.min ? ' ' + w.min + "'" : ''}</span>`).join('')}</div>` : ''}
-    <div class="row" style="gap:8px">${chip('exWeight', 'dumbbell', 'เวท')}${chip('exWalk', 'shoe', 'เดินลู่')}${chip('exOther', 'spa', 'อื่นๆ')}</div></div>`;
+  const on = exOn(d); const mins = (ty) => { const ws = on.filter((w) => w.type === ty); return ws.length ? ws.reduce((a, w) => a + (w.min || 0), 0) : null; };
+  const row = (ty, label, opts) => { const cur = mins(ty); const odd = cur != null && !opts.includes(cur);
+    return `<div class="row" style="gap:8px">${iconBox(exIcon(ty), 18, 30)}<b style="font-size:14px;width:50px">${label}</b><div style="flex:1;display:grid;grid-template-columns:repeat(${opts.length + 1},minmax(0,1fr));gap:5px">${opts.map((v) => `<button data-act="exSet" data-ty="${ty}" data-v="${v}" data-d="${d}" aria-pressed="${cur === v}" style="border:none;height:36px;border-radius:12px;font-size:14px;font-weight:700;background:${cur === v ? 'var(--y)' : 'var(--g)'};color:${cur === v ? 'var(--ink)' : '#5E5E5E'}">${v}</button>`).join('')}<button data-act="exMore" data-ty="${ty}" data-d="${d}" aria-label="${label} ใส่นาทีเอง" style="border:none;height:36px;border-radius:12px;font-size:${odd ? 14 : 12}px;font-weight:700;background:${odd ? 'var(--y)' : 'var(--g)'};color:${odd ? 'var(--ink)' : '#5E5E5E'}">${odd ? cur : 'อื่นๆ'}</button></div></div>`; };
+  const others = on.filter((w) => w.type !== 'weight' && w.type !== 'walk');
+  return `<div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="row"><b style="flex:1;font-size:15px">ออกกำลัง</b><span class="small mut">นาที</span></div>
+    ${row('weight', 'เวท', [45, 60, 90])}${row('walk', 'เดินลู่', [20, 30, 45, 60])}
+    <div class="row" style="gap:6px;flex-wrap:wrap">${others.map((w) => `<span class="badge" style="background:var(--g);color:var(--ink);display:inline-flex;align-items:center;gap:4px;padding-right:4px">${svgI('spa', 14)}${esc(w.name || EX_NAME[w.type])}${w.min ? ' ' + w.min + "'" : ''}<button data-act="exUndoQuiet" data-id="${w.id}" aria-label="ลบ" style="border:none;background:none;padding:0 4px;font-size:14px;line-height:1">×</button></span>`).join('')}<button data-act="exOther" data-date="${d}" style="border:none;background:none;padding:4px 2px;font-size:13px;font-weight:700;color:#5E5E5E">+ อย่างอื่น</button></div></div>`;
 }
 function trendOf(field) {
   const all = bodySeries(field); if (all.length < 3) return null;
@@ -1666,10 +1662,10 @@ function exLog(type, extra = {}) {
 }
 function exDoneMsg(w, wk) {
   const g = db.exGoal; const leftW = g.walk - wk.walk; const leftL = g.weight - wk.weight;
-  if (wk.weight >= g.weight && wk.walk >= g.walk) return 'ครบเป้าสัปดาห์นี้แล้ว! 🎉';
-  if (w.type === 'walk' && leftW > 0 && leftW <= 45) return 'อีกนิดเดียว! เดินอีก ' + leftW + ' นาทีครบเป้าคาร์ดิโอ';
-  if (w.type === 'weight' && leftL === 1) return 'อีก 1 ครั้งครบเป้าเวทสัปดาห์นี้';
-  return ['ทุกนาทีนับหมด', 'มาแล้วก็ชนะแล้ว', 'ร่างกายขอบคุณนะ'][wk.list.length % 3];
+  if (leftW <= 0 && leftL <= 0) return 'ครบเป้าสัปดาห์นี้แล้ว 🎉';
+  if (w.type === 'weight') return leftL > 0 ? 'อีก ' + leftL + ' ครั้งครบเป้าเวท' : 'เวทครบเป้าแล้ว' + (leftW > 0 ? ' · เดินอีก ' + leftW + ' นาที' : '');
+  if (w.type === 'walk') return leftW > 0 ? 'เดินอีก ' + leftW + ' นาทีครบเป้า' : 'เดินครบเป้าแล้ว' + (leftL > 0 ? ' · เวทอีก ' + leftL + ' ครั้ง' : '');
+  return 'นับเป็นวันที่ได้ขยับแล้ว';
 }
 
 /* ================= render ================= */
@@ -1704,6 +1700,11 @@ const A = {
   sleepWoke: () => { S.sheet.woke = !S.sheet.woke; renderLayer(); },
   sleepSave: () => { const s = S.sheet; db.sleep = db.sleep || {}; db.sleep[s.date] = { bed: s.bed, wake: s.wake, woke: s.woke ? 1 : 0, at: new Date().toISOString() }; save(); closeSheet(); render();
     const left = sleepMissing().length; toast('หลับ ' + durTxt(sleepMin(s)) + (left ? ' · ค้างอีก ' + left + ' คืน' : '')); },
+  slpStep: (el) => { const k = el.dataset.d; const f = el.dataset.f; const s = sleepOf(k); const base = s || sleepGuess(k);
+    if (!S.slp || S.slp.d !== k) S.slp = { d: k, bed: base.bed, wake: base.wake }; S.slp[f] = minHm(hmMin(S.slp[f]) + Number(el.dataset.v));
+    if (s) { s[f] = S.slp[f]; s.at = new Date().toISOString(); save(); } render(); },
+  slpSave: (el) => { const k = el.dataset.d; const g = (S.slp && S.slp.d === k) ? S.slp : sleepGuess(k); db.sleep = db.sleep || {}; db.sleep[k] = { bed: g.bed, wake: g.wake, woke: 0, at: new Date().toISOString() }; save(); render(); },
+  slpWoke: (el) => { const s = sleepOf(el.dataset.d); if (!s) return; s.woke = s.woke ? 0 : 1; save(); render(); },
   sleepDel: () => { if (db.sleep) delete db.sleep[S.sheet.date]; save(); closeSheet(); render(); },
 
   noop: () => {},
@@ -1779,25 +1780,10 @@ const A = {
   groupOpen: (el) => openSheet({ type: 'group', g: el.dataset.g }),
   groupPick: (el) => { closeSheet(); if (S.view === 'build') { trayAdd(el.dataset.id); S.bq = ''; render(); } else A.quickLog({ dataset: { id: el.dataset.id } }); },
   groupNew: (el) => { const g = el.dataset.g; closeSheet(); const back = S.view === 'build' ? 'build' : 'other'; A.addFood({ dataset: { name: '' } }); Object.assign(S.af, { group: g, cat: 'drink', icon: 'milk', unit: 'กล่อง', src: 'label', back }); render(); },
-  exWeight: (el) => openSheet({ type: 'move', ty: 'weight', date: el.dataset.date || todayKey() }),
-  exWalk: (el) => openSheet({ type: 'move', ty: 'walk', date: el.dataset.date || todayKey() }),
-  exOther: (el) => openSheet({ type: 'move', ty: 'other', name: 'พิลาทีส', date: el.dataset.date || todayKey() }),
-  exManageAt: (el) => openSheet({ type: 'move', ty: 'walk', date: el.dataset.date }),
-  moveDay: (el) => { S.sheet.date = el.dataset.d; renderLayer(); },
-  moveTy: (el) => { Object.assign(S.sheet, { ty: el.dataset.v, min: undefined, minTxt: '', name: el.dataset.v === 'other' ? 'พิลาทีส' : undefined }); renderLayer(); },
-  moveMin: (el) => { S.sheet.min = Number(el.dataset.v); S.sheet.minTxt = ''; renderLayer(); },
-  moveDel: (el) => { const w = db.workouts.find((x) => x.id === el.dataset.id); if (!w) return; db.workouts = db.workouts.filter((x) => x !== w); save(); render(); },
-  moveSave: () => { const s = S.sheet; const P = db.exPrefs; const ty = s.ty || 'walk'; const d = s.date || todayKey();
-    const m = num(s.minTxt) || s.min || (ty === 'weight' ? 60 : ty === 'walk' ? P.walkMin : null); if (m != null && (m <= 0 || m > 300)) return;
-    const extra = { min: m || null };
-    if (ty === 'walk') { if (s.edit) { P.incline = num(s.inc ?? P.incline); P.speed = num(s.sp ?? P.speed); } P.walkMin = m; extra.incline = P.incline ?? null; extra.speed = P.speed ?? null; }
-    let type = ty; if (ty === 'other') { const n = (s.name || '').trim() || 'อื่นๆ'; extra.name = n; if (n === 'พิลาทีส') type = 'pilates'; }
-    const before = exWeek(mondayOf(d)); const g = db.exGoal;
-    const w = { id: uid(), userId: db.userId, date: d, type, createdAt: new Date().toISOString(), schemaVersion: 1, ...extra };
-    db.workouts.push(w); save(); closeSheet(); render();
-    const wk = exWeek(mondayOf(d)); const met = wk.weight >= g.weight && wk.walk >= g.walk && !(before.weight >= g.weight && before.walk >= g.walk);
-    if (met) return openSheet({ type: 'exDone', id: w.id });
-    toast(exLabel(w) + ' ลง' + dayName(d) + ' · ' + (mondayOf(d) === mondayOf(todayKey()) ? 'สัปดาห์นี้' : 'สัปดาห์นั้น') + 'เดิน ' + wk.walk + '/' + g.walk + ' นาที', () => { db.workouts = db.workouts.filter((x) => x.id !== w.id); }); },
+  exWeight: (el) => { const d = el.dataset.date || todayKey(); S.exDate = d; const on = exOn(d).find((w) => w.type === 'weight'); if (on) return openSheet({ type: 'exManage', date: d }); exLog('weight', { min: 60 }); },
+  exWalk: (el) => { S.exDate = el.dataset.date || todayKey(); openSheet({ type: 'walk' }); },
+  exOther: (el) => { S.exDate = el.dataset.date || todayKey(); openSheet({ type: 'exOther', name: 'พิลาทีส' }); },
+  exManageAt: (el) => { S.exDate = el.dataset.date; openSheet({ type: 'exManage', date: el.dataset.date }); },
   exManage: () => openSheet({ type: 'exManage', date: S.exDate || todayKey() }),
   walkMin: (el) => { S.sheet.min = Number(el.dataset.v); S.sheet.minTxt = ''; renderLayer(); },
   walkEdit: () => { S.sheet.edit = true; renderLayer(); },
@@ -1807,6 +1793,13 @@ const A = {
   otherPick: (el) => { S.sheet.name = el.dataset.v; renderLayer(); },
   otherMin: (el) => { const v = Number(el.dataset.v); S.sheet.min = S.sheet.min === v ? null : v; renderLayer(); },
   otherSave: () => { const s = S.sheet; const n = (s.name || '').trim() || 'อื่นๆ'; exLog(n === 'พิลาทีส' ? 'pilates' : 'other', { name: n, min: s.min || null }); },
+  exSet: (el) => { const { ty, d } = el.dataset; const v = Number(el.dataset.v); const had = exOn(d).filter((w) => w.type === ty); const cur = had.reduce((a, w) => a + (w.min || 0), 0);
+    db.workouts = db.workouts.filter((w) => !had.includes(w));
+    if (!(had.length && cur === v)) { const P = db.exPrefs; const x = { min: v }; if (ty === 'walk') { x.incline = P.incline ?? null; x.speed = P.speed ?? null; }
+      db.workouts.push({ id: uid(), userId: db.userId, date: d, type: ty, createdAt: new Date().toISOString(), schemaVersion: 1, ...x }); }
+    save(); render(); },
+  exMore: (el) => { S.exDate = el.dataset.d; if (el.dataset.ty === 'walk') return openSheet({ type: 'walk' }); openSheet({ type: 'exOther', name: 'เวท' }); },
+  exUndoQuiet: (el) => { db.workouts = db.workouts.filter((w) => w.id !== el.dataset.id); save(); render(); },
   exUndo: (el) => { db.workouts = db.workouts.filter((w) => w.id !== el.dataset.id); save(); closeSheet(); render(); toast('ลบแล้ว'); },
   askOpen: () => openSheet({ type: 'ask', sel: [] }),
   reviewMore: () => { S.reviewMore = !S.reviewMore; render(); },
@@ -1866,7 +1859,7 @@ const A = {
   rebaseYes: () => { const s = S.sheet; db.profile.calcWeight = s.w; save(); closeSheet(); render(); toast('เป้าใหม่ ' + fmt(s.to) + ' kcal', null, 'yay'); },
   afIcon: (el) => { S.af.icon = el.dataset.v; render(); },
   afAllIcons: () => { S.af.allIcons = !S.af.allIcons; render(); },
-  logPick: (el) => { S.logDate = el.dataset.d; render(); },
+  logPick: (el) => { S.logDate = el.dataset.d; S.slp = null; render(); },
   logDay: (el) => { S.logDate = addDays(S.logDate || todayKey(), Number(el.dataset.d)); render(); },
   logAdd: (el) => { S.tray = []; S.bq = ''; S.bslot = el.dataset.slot; S.bdate = S.logDate || todayKey(); S.bback = 'log'; go('build'); },
   dayDone: (el) => markDay(el.dataset.date, 'done'),
