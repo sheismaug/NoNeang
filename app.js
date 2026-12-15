@@ -621,10 +621,10 @@ function sheetHtml() {
       <div style="display:flex;flex-direction:column;gap:8px">${SLOTS.map((x) => `<button data-act="homeSlotPick" data-v="${x.id}" style="border:none;border-radius:18px;min-height:56px;padding:0 14px;display:flex;align-items:center;gap:12px;background:${x.id === cur ? '#FFF3B0;box-shadow:0 0 0 2px #FFD000' : 'var(--g)'}"><span class="ic" style="width:36px;height:36px;border-radius:18px;background:#fff">${slotSvg(x.id)}</span><b style="flex:1;text-align:left;font-size:16px">${x.name}</b><span class="small mut">${x.id === slotNow() ? 'ตอนนี้' : ''}</span></button>`).join('')}</div>`);
   }
   if (s.type === 'walk') {
-    const P = db.exPrefs; const m = s.min ?? P.walkMin; const opts = [20, 30, 40, 60]; const custom = !opts.includes(m);
+    const P = db.exPrefs; const m = s.min ?? P.walkMin; const opts = [30, 40, 50, 60]; const custom = !opts.includes(m);
     return wrap(`<div class="row">${iconBox('shoe', 28, 52)}<span style="flex:1"><b style="font-size:19px;display:block">เดินลู่${!S.exDate || S.exDate === todayKey() ? 'วันนี้' : ' ' + thDate(S.exDate)} กี่นาที?</b><span class="small mut">เลือกไว้ให้ตามครั้งล่าสุด</span></span>${closeBtn}</div>
-      <div class="grid3" style="grid-template-columns:repeat(5,minmax(0,1fr));gap:8px">${opts.map((v) => `<button data-act="walkMin" data-v="${v}" style="height:56px;border:none;border-radius:18px;background:${m === v ? 'var(--y)' : 'var(--g)'};display:flex;flex-direction:column;align-items:center;justify-content:center"><b style="font-size:20px;line-height:1">${v}</b><span style="font-size:11px;color:var(--mut)">นาที</span></button>`).join('')}
-        <input data-input="sheet.minTxt" inputmode="numeric" aria-label="ใส่นาทีเอง" placeholder="อื่นๆ" value="${custom ? m : ''}" style="height:56px;border-radius:18px;border:${custom ? '2px solid #FFD000' : '1.5px dashed #CFCFCF'};text-align:center;font-size:17px;font-weight:700;min-width:0"></div>
+      <div class="row" style="gap:10px;align-items:center"><button data-act="walkStep" data-v="-5" aria-label="ลด 5 นาที" style="width:56px;height:56px;border:none;border-radius:28px;background:var(--g);font-size:22px;font-weight:700;flex-shrink:0">−</button><label style="flex:1;display:flex;align-items:baseline;justify-content:center;gap:6px;background:var(--g);border-radius:18px;height:64px;padding-top:8px;box-sizing:border-box"><input id="walkMinIn" data-input="sheet.minTxt" inputmode="numeric" aria-label="กี่นาที" value="${m || ''}" style="width:76px;border:none;background:none;text-align:center;font-size:32px;font-weight:800;padding:0"><span class="small mut">นาที</span></label><button data-act="walkStep" data-v="5" aria-label="เพิ่ม 5 นาที" style="width:56px;height:56px;border:none;border-radius:28px;background:var(--g);font-size:22px;font-weight:700;flex-shrink:0">+</button></div>
+      <div class="row" style="gap:8px;justify-content:center">${opts.map((v) => `<button class="chip ${m === v ? 'on' : ''}" data-act="walkMin" data-v="${v}">${v}</button>`).join('')}</div>
       ${s.edit ? `<div class="grid2" style="gap:8px"><div class="field"><label for="w-inc">ความชัน</label><input id="w-inc" inputmode="decimal" data-input="sheet.inc" value="${s.inc ?? P.incline ?? ''}" style="height:48px;border-radius:14px;border:2px solid #FFD000;text-align:center;font-size:17px;font-weight:700"></div><div class="field"><label for="w-sp">ความเร็ว</label><input id="w-sp" inputmode="decimal" data-input="sheet.sp" value="${s.sp ?? P.speed ?? ''}" style="height:48px;border-radius:14px;border:2px solid #FFD000;text-align:center;font-size:17px;font-weight:700"></div></div>`
         : `<div class="row" style="background:var(--g);border-radius:18px;padding:10px 14px"><span style="flex:1"><span class="small mut" style="display:block">ตั้งค่าลู่ · ใช้ค่าล่าสุด</span><b style="font-size:16px">${P.incline != null ? 'ชัน ' + P.incline + ' · ความเร็ว ' + P.speed : 'ยังไม่ได้ตั้ง'}</b></span><button class="chip" data-act="walkEdit" style="background:#fff">แก้</button></div>`}
       <span class="small mut" style="text-align:center">ไม่บังคับ · รีบก็กดบันทึกได้เลย</span>
@@ -1802,6 +1802,7 @@ const A = {
   exManageAt: (el) => { S.exDate = el.dataset.date; openSheet({ type: 'exManage', date: el.dataset.date }); },
   exManage: () => openSheet({ type: 'exManage', date: S.exDate || todayKey() }),
   walkMin: (el) => { S.sheet.min = Number(el.dataset.v); S.sheet.minTxt = ''; renderLayer(); },
+  walkStep: (el) => { const s = S.sheet; s.min = Math.min(300, Math.max(5, (s.min ?? db.exPrefs.walkMin ?? 40) + Number(el.dataset.v))); s.minTxt = ''; renderLayer(); },
   walkEdit: () => { S.sheet.edit = true; renderLayer(); },
   walkSave: () => { const s = S.sheet; const P = db.exPrefs; const m = s.min || num(s.minTxt) || P.walkMin; if (!m || m <= 0 || m > 300) return;
     if (s.edit) { const inc = num(s.inc ?? P.incline); const sp = num(s.sp ?? P.speed); P.incline = inc; P.speed = sp; }
@@ -2003,8 +2004,7 @@ document.addEventListener('input', (ev) => {
   if (k === 'sheet.cq') { S.sheet.cq = el.value; const r = document.getElementById('cq-res'); if (r) r.innerHTML = coachSearch(el.value); const x = document.getElementById('cq-x'); if (x) x.style.display = el.value ? 'inline-flex' : 'none'; return; }
   if (k === 'sheet.txt') { S.sheet.txt = el.value; const pre = document.querySelector('.sheet pre'); if (pre) pre.textContent = askText([...(S.sheet.sel || []), el.value.trim()].filter(Boolean).join(' · ')); return; }
   if (k === 'sheet.minTxt') { S.sheet.minTxt = el.value; const v = num(el.value); if (v > 0) S.sheet.min = v;
-    document.querySelectorAll('[data-act=walkMin]').forEach((b) => (b.style.background = Number(b.dataset.v) === S.sheet.min ? 'var(--y)' : 'var(--g)'));
-    el.style.border = v > 0 && ![20, 30, 45, 60].includes(v) ? '2px solid #FFD000' : '1.5px dashed #CFCFCF';
+    document.querySelectorAll('[data-act=walkMin]').forEach((b) => b.classList.toggle('on', Number(b.dataset.v) === S.sheet.min));
     const btn = document.getElementById('walkSaveBtn'); if (btn) btn.textContent = 'บันทึก ' + (S.sheet.min || '') + ' นาที'; return; }
   if (k === 'sheet.inc' || k === 'sheet.sp') { S.sheet[k.slice(6)] = el.value; return; }
   if (k === 'clEmail' || k === 'clPw') { S.sheet[k] = k === 'clPw' ? el.value : el.value.trim(); return; }
