@@ -1820,7 +1820,7 @@ const A = {
   trayAdd: (el) => { trayAdd(el.dataset.id); render(); const i = document.getElementById('bq'); },
   dbTray: (el) => { let f = foodById(el.dataset.id); if (!f) { const d = FOOD_DB.find((x) => x.id === el.dataset.id); f = { ...JSON.parse(JSON.stringify(d)), addon: false, userId: db.userId }; db.foods.push(f); save(); } trayAdd(f.id); S.bq = ''; render(); },
   trayQ: (el) => { const t = S.tray[Number(el.dataset.i)]; const f = resolveFood(t.foodId); const d = Number(el.dataset.d);
-    if (f.kind === 'sized') { t.grams = Math.max(0, t.grams + d * (f.sizes ? f.sizes[0][0] / 2 : 50)); if (!t.grams) S.tray.splice(Number(el.dataset.i), 1); } else { t.qty += d; if (t.qty <= 0) S.tray.splice(Number(el.dataset.i), 1); } render(); },
+    if (f.kind === 'sized') { const st = (f.def || 100) >= 150 ? 50 : Math.max(10, Math.round((f.def || 100) / 40) * 10); t.grams = Math.max(0, Math.round((t.grams + d * st) / st) * st); if (!t.grams) S.tray.splice(Number(el.dataset.i), 1); } else { t.qty += d; if (t.qty <= 0) S.tray.splice(Number(el.dataset.i), 1); } render(); },
   traySave: () => { const tray = S.tray || []; if (!tray.length) return; const slot = S.bslot || slotNow(); const date = S.bdate || todayKey();
     const out = logItems(tray, slot, date); if (!out) return; savePlate(tray, slot); save(); S.tray = []; S.ctx = S.bback === 'log' ? { date, slot, ret: 'log' } : null; afterLog(out); },
   bslot: (el) => { S.bslot = el.dataset.v; render(); },
