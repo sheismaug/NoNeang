@@ -194,7 +194,7 @@ function hero(title, sub, opts = {}) {
 function topBar(title, sub, back) { return `<div class="top"><button class="back" data-act="back" data-to="${back}" aria-label="กลับ">${chev('l')}</button><div><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div></div>`; }
 function nav() {
   const b = (v, label, d) => `<button class="${S.view === v ? 'on' : ''}" data-act="nav" data-to="${v}"><span class="pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">${d}</svg></span>${label}</button>`;
-  return `<nav class="nav">${b('today', 'วันนี้', '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>')}${b('week', 'ภาพรวม', '<path d="M5 20V10M12 20V4M19 20v-7"/>')}${b('me', 'ฉัน', '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>')}</nav>`;
+  return `<nav class="nav">${b('today', 'วันนี้', '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>')}${b('log', 'ย้อนหลัง', '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>')}${b('week', 'ภาพรวม', '<path d="M5 20V10M12 20V4M19 20v-7"/>')}</nav>`;
 }
 function ring(pct, size, stroke, col, track, over = 0) {
   const r = (size - stroke) / 2; const c = 2 * Math.PI * r; const d = Math.max(0, Math.min(1, pct)) * c;
@@ -217,7 +217,7 @@ function vToday() {
   const meals = mealFoods().map((m) => `<button data-act="logMeal" data-id="${m.id}" aria-label="บันทึก ${esc(m.full)}" style="border:none;border-radius:24px;background:#fff;box-shadow:0 6px 18px rgba(31,31,31,.07);padding:10px 4px;display:flex;flex-direction:column;align-items:center;gap:4px">${iconBox(m.icon, 30, 48, 18).replace(/background:[^;"]+/, 'background:#FFF3B0')}<span style="font-size:14px;font-weight:700">${esc(m.name)}</span><span class="small mut">${fmt(m.n.k)} kcal</span></button>`).join('');
   const cnt = entriesOn(k).length;
   const stk = streakInfo().cur;
-  return hero('<span style="font-size:15px;font-weight:600;display:block">' + greet + '</span><span style="font-size:32px">' + esc(db.profile.name || 'สวัสดี') + '</span>', thDate(k) + '<br><span style="display:inline-flex;gap:6px;flex-wrap:wrap">' + flameChip(stk) + (breakOn() ? `<button data-act="nav" data-to="me" style="border:none;background:#fff;border-radius:20px;padding:4px 12px 4px 4px;display:inline-flex;align-items:center;gap:6px"><span class="ic" style="width:28px;height:28px;border-radius:14px;background:#E3F3FD">${svgI('palm', 22)}</span><b style="font-size:13px">พักเครื่อง ${breakOn().day}/7</b></button>` : waistPill()) + '</span>', { pb: 120, right: `<span style="transform:rotate(-6deg);display:block">${mascot(mood, 108, chinLevel(), 'มาสคอต NoNeang')}</span>` }) +
+  return hero('<button data-act="nav" data-to="me" aria-label="หน้าฉัน · ตั้งค่า" style="border:none;background:none;padding:0;display:inline-flex;align-items:center;gap:10px;font:inherit;color:inherit;text-align:left"><span style="width:38px;height:38px;border-radius:19px;background:rgba(255,255,255,.6);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F1F1F" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span><span style="font-size:32px">' + esc(db.profile.name || 'สวัสดี') + '</span></button>', thDate(k) + '<br><span style="display:inline-flex;gap:6px;flex-wrap:wrap">' + flameChip(stk) + (breakOn() ? `<button data-act="nav" data-to="me" style="border:none;background:#fff;border-radius:20px;padding:4px 12px 4px 4px;display:inline-flex;align-items:center;gap:6px"><span class="ic" style="width:28px;height:28px;border-radius:14px;background:#E3F3FD">${svgI('palm', 22)}</span><b style="font-size:13px">พักเครื่อง ${breakOn().day}/7</b></button>` : waistPill()) + '</span>', { pb: 120, right: `<span style="position:relative;display:block"><span style="transform:rotate(-6deg);display:block">${mascot(mood, 108, chinLevel(), 'มาสคอต NoNeang')}</span></span>` }) +
     `<div class="card" style="margin-top:-104px;position:relative;padding:16px">
       <div class="row" style="gap:14px">
         <div style="position:relative;width:138px;height:138px;flex-shrink:0">${breakOn() ? ring(t.k / goal, 138, 16, '#4AA8E0', '#DCEEFB', over ? (t.k - goal) / goal : 0) : ring(t.k / goal, 138, 16, '#FFD000', '#FFF3B0', over ? (t.k - goal) / goal : 0)}
@@ -387,21 +387,52 @@ function vAddFood() {
 }
 
 function vLog() {
-  const k = S.logDate || todayKey(); const t = totals(k); const goal = goalOf(k); const min = addDays(todayKey(), -7);
+  const T = todayKey(); const k = S.logDate || addDays(T, -1); const t = totals(k); const goal = goalOf(k);
   const st = db.dayStatus[k];
-  const items = SLOTS.map((s) => { const es = entriesOn(k).filter((e) => e.slot === s.id);
-    const head = `<div class="row" style="position:relative"><span class="ic" style="width:34px;height:34px;border-radius:17px;background:#fff;box-shadow:0 3px 10px rgba(31,31,31,.1)">${slotSvg(s.id)}</span><span class="badge" style="background:var(--g);color:var(--ink);font-size:12px">${s.name}</span>${es.length ? `<span style="font-size:14px;white-space:nowrap"><b>${fmt(es.reduce((a, e) => a + e.k, 0))}</b> <span class="mut">kcal</span></span>` : `<span class="small mut">${pad(s.from % 24)}:00–${s.to >= 24 ? 'ดึก' : pad(s.to) + ':00'}</span>`}<span style="flex:1"></span>${(() => { const c = costSum(es); return c ? `<b style="font-size:14px;margin-right:6px;white-space:nowrap">${baht(c)}</b>` : ''; })()}<button class="step" style="background:var(--yl);width:36px;height:36px" data-act="logAdd" data-slot="${s.id}" aria-label="เพิ่มช่วง${s.name}">+</button></div>`;
-    const rows = es.map((e) => `<button data-act="sheet" data-type="edit" data-id="${e.id}" data-drag="${e.id}" style="-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;margin-left:44px;border:none;background:#fff;border-radius:18px;box-shadow:0 6px 16px rgba(31,31,31,.08);min-height:56px;padding:0 14px 0 9px;display:flex;align-items:center;gap:10px;text-align:left;width:calc(100% - 44px)">${iconBox(e.icon, 22, 38, 13)}<span style="flex:1"><b style="font-size:15px">${esc(e.name)}</b><span class="small mut" style="display:block">${esc(e.unitLabel)}${e.src === 'est' ? ' · ค่าประมาณ' : ''}</span></span><b>${fmt(e.k)}</b><span class="small mut">kcal</span>${pencil()}</button>`).join('');
-    return `<div data-slotzone="${s.id}" style="display:flex;flex-direction:column;gap:10px;border-radius:20px;transition:background .15s">${head}${rows}</div>`; }).join('');
-  return topBar('บันทึกการกิน', '', 'today') +
-    `<div class="card row" style="padding:6px"><button class="back" data-act="logDay" data-d="-1" ${k <= min ? 'disabled style="opacity:.3"' : ''} aria-label="วันก่อนหน้า">${chev('l', 18)}</button><div style="flex:1;text-align:center"><b style="font-size:17px">${k === todayKey() ? 'วันนี้' : k === addDays(todayKey(), -1) ? 'เมื่อวาน' : thDate(k)}</b><span class="small mut" style="display:block">${thDate(k)} · ย้อนได้ 7 วัน</span></div><button class="back" data-act="logDay" data-d="1" ${k >= todayKey() ? 'disabled style="opacity:.3"' : ''} aria-label="วันถัดไป">${chev('r', 18)}</button></div>
-    <div style="margin:10px 20px 0">${shiftChip(k)}</div>
-    <div class="row" style="margin:14px 20px 0;justify-content:space-between"><span class="mut">รวม <b style="color:var(--ink);font-size:18px">${fmt(t.k)}</b> / ${fmt(goal)} kcal${entriesOn(k).length ? '<span class="small" style="display:block;font-size:11px">กดค้างที่รายการแล้วลาก เพื่อย้ายมื้อ</span>' : ''}</span>${st === 'done' ? '<span class="badge" style="background:var(--greenL)">ครบแล้ว ✓</span>' : st === 'special' ? `<span class="badge" style="background:#FFE8F3">${svgI('cake', 14)} มื้อพิเศษ</span>` : ''}</div>
-    <div style="margin:14px 16px 0;position:relative;display:flex;flex-direction:column;gap:10px"><div style="position:absolute;left:16px;top:18px;bottom:18px;width:2px;background:#EFEFEC"></div>${items}</div>
-    ${logExCard(k)}
-    ${skinRow(k)}
-    ${!LOGGED(k) && entriesOn(k).length ? `<div class="grid2" style="margin:18px 16px 0;gap:8px"><button class="btn" data-act="dayDone" data-date="${k}">จดครบแล้ว ✓</button><button class="btn w" data-act="daySpecial" data-date="${k}" style="font-size:14px">${svgI('cake', 18)} วันมื้อพิเศษ</button></div>` : !LOGGED(k) && k < todayKey() ? `<div style="margin:18px 16px 0"><button class="btn w" data-act="daySpecial" data-date="${k}" style="font-size:14px;width:100%">${svgI('cake', 18)} วันมื้อพิเศษ · ไม่ได้จด</button></div>` : ''}
+  const strip = [...Array(8)].map((_, i) => addDays(T, i - 7)).map((d) => { const on = d === k; const has = entriesOn(d).length || LOGGED(d);
+    return `<button data-act="logPick" data-d="${d}" aria-label="${thDate(d)}" aria-pressed="${on}" style="flex:1;min-width:0;border:none;background:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0"><span style="font-size:12px;color:${on ? 'var(--ink)' : 'var(--mut)'};font-weight:${on ? 700 : 500};white-space:nowrap">${d === T ? 'วันนี้' : TH_DAY[parseKey(d).getDay()]}</span><span style="width:34px;height:34px;border-radius:17px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;${on ? 'background:var(--ink);color:#fff' : ''}">${parseKey(d).getDate()}</span><span style="width:6px;height:6px;border-radius:3px;background:${has ? '#FFB800' : 'transparent'}"></span></button>`; }).join('');
+  const head = (title, right) => `<div class="row" style="justify-content:space-between;align-items:baseline"><b style="font-size:17px">${title}</b>${right ? `<span style="font-size:14px">${right}</span>` : ''}</div>`;
+  const plus = (act, extra, label) => `<button data-act="${act}" ${extra} aria-label="${label}" style="width:34px;height:34px;border-radius:17px;border:1.5px solid #E8E2D0;background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1F1F1F" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`;
+  const items = SLOTS.map((s, si) => { const es = entriesOn(k).filter((e) => e.slot === s.id); const sum = es.reduce((a, e) => a + e.k, 0); const c = costSum(es);
+    const row = `<div class="row" style="gap:10px;min-height:40px"><span style="display:flex;width:22px;justify-content:center">${slotSvg(s.id)}</span><b style="font-size:15px">${s.name}</b><span style="flex:1"></span>${c ? `<span class="small mut" style="white-space:nowrap">${baht(c)}</span>` : ''}${es.length ? `<span style="font-size:14px;white-space:nowrap">${fmt(sum)}</span>` : ''}${plus('logAdd', `data-slot="${s.id}"`, 'เพิ่ม' + s.name)}</div>`;
+    const rows = es.map((e) => `<button data-act="sheet" data-type="edit" data-id="${e.id}" data-drag="${e.id}" style="-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;border:none;background:var(--g);border-radius:16px;min-height:52px;padding:0 14px 0 8px;display:flex;align-items:center;gap:10px;text-align:left;width:100%">${iconBox(e.icon, 20, 34, 12)}<span style="flex:1;min-width:0"><b style="font-size:15px">${esc(e.name)}</b><span class="small mut" style="display:block">${esc(e.unitLabel)}${e.src === 'est' ? ' · ค่าประมาณ' : ''}</span></span><b style="font-size:15px">${fmt(e.k)}</b></button>`).join('');
+    return `<div data-slotzone="${s.id}" style="display:flex;flex-direction:column;gap:8px;padding:6px 0;${si ? 'border-top:1px solid #F2EEE6;' : ''}border-radius:12px;transition:background .15s">${row}${rows}</div>`; }).join('');
+  const eat = `<div class="card" style="display:flex;flex-direction:column;gap:4px">${head('กิน', `<b>${fmt(t.k)}</b> <span class="mut">/ ${fmt(goal)} kcal</span>`)}${items}${entriesOn(k).length > 1 ? '<span class="small mut" style="text-align:center;font-size:11px;margin-top:4px">กดค้างที่รายการแล้วลาก เพื่อย้ายมื้อ</span>' : ''}</div>`;
+  const bottom = !LOGGED(k) && entriesOn(k).length ? `<div class="grid2" style="margin:18px 16px 0;gap:8px"><button class="btn" data-act="dayDone" data-date="${k}">จดครบแล้ว ✓</button><button class="btn w" data-act="daySpecial" data-date="${k}" style="font-size:14px">${svgI('cake', 18)} วันมื้อพิเศษ</button></div>` : !LOGGED(k) && k < T ? `<div style="margin:18px 16px 0"><button class="btn w" data-act="daySpecial" data-date="${k}" style="font-size:14px;width:100%">${svgI('cake', 18)} วันมื้อพิเศษ · ไม่ได้จด</button></div>` : '';
+  return `<div class="top"><div><h1>ย้อนหลัง</h1></div></div>
+    <div class="card" style="display:flex;padding:6px 4px;margin-top:4px">${strip}</div>
+    <div class="row" style="margin:18px 20px 0;justify-content:space-between;align-items:flex-end"><div><b style="font-size:26px;display:block;line-height:1.2">${k === T ? 'วันนี้' : k === addDays(T, -1) ? 'เมื่อวาน' : TH_DAYS[parseKey(k).getDay()]}</b><span class="small mut">${thDate(k)}</span></div>${st === 'done' ? '<span class="badge" style="background:var(--greenL)">ครบแล้ว ✓</span>' : st === 'special' ? `<span class="badge" style="background:#FFE8F3">${svgI('cake', 14)} มื้อพิเศษ</span>` : ''}</div>
+    <div style="margin:10px 16px 0">${shiftChip(k)}</div>
+    ${daySleepCard(k)}
+    ${eat}
+    ${dayExCard(k)}
+    <div class="card" style="padding:12px 12px 8px">${skinRow(k, 'day')}</div>
+    ${bottom}
     ${LOGGED(k) ? `<div style="margin:14px 16px 0;text-align:center"><button class="link" data-act="dayUndo" data-date="${k}">ยกเลิกสถานะ "${st === 'special' ? 'มื้อพิเศษ' : 'ครบแล้ว'}"</button></div>` : ''}` + nav();
+}
+/* sleep for day k (the night before it), edited right in the day page */
+function daySleepCard(k) {
+  const e = sleepOf(k); if (!S.dsl || S.dsl.date !== k) { const g = e ? null : sleepGuess(k); S.dsl = { date: k, bed: e ? e.bed : g.bed, wake: e ? e.wake : g.wake, woke: e ? !!e.woke : false }; }
+  const d = S.dsl; const dirty = !e || e.bed !== d.bed || e.wake !== d.wake || !!e.woke !== !!d.woke;
+  const col = (f, l) => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px"><span class="small mut">${l}</span><div class="row" style="gap:6px"><button class="step" style="width:34px;height:34px;font-size:18px;background:#fff;border:1.5px solid #E8E2D0" data-act="dslStep" data-f="${f}" data-v="-15" aria-label="${l} ถอย 15 นาที">−</button><label style="position:relative;display:block;width:68px;text-align:center"><b style="font-size:22px">${d[f]}</b><input type="time" data-change="dslTime" data-f="${f}" value="${d[f]}" aria-label="เวลา${l}" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;border:none;padding:0;margin:0"></label><button class="step" style="width:34px;height:34px;font-size:18px;background:#fff;border:1.5px solid #E8E2D0" data-act="dslStep" data-f="${f}" data-v="15" aria-label="${l} เพิ่ม 15 นาที">+</button></div></div>`;
+  return `<div class="card" style="display:flex;flex-direction:column;gap:12px">${head2('นอน', e ? 'หลับ ' + durTxt(sleepMin(e)) : '')}
+    <div class="row" style="gap:4px">${col('bed', 'เข้านอน')}${col('wake', 'ตื่น')}</div>
+    <div class="row" style="gap:8px;justify-content:center;flex-wrap:wrap"><button class="chip" data-act="dslWoke" aria-pressed="${!!d.woke}" style="background:${d.woke ? '#FFF3B0' : '#fff'};box-shadow:inset 0 0 0 1.5px ${d.woke ? '#1F1F1F' : '#E8E2D0'}">${d.woke ? '✓ ' : ''}ตื่นกลางดึก หลับต่อไม่ได้</button>${dirty ? `<button class="chip" data-act="dslSave" style="background:var(--ink);color:#fff">บันทึก${e ? 'ที่แก้' : ' ' + durTxt(sleepMin(d))}</button>` : ''}</div></div>`;
+}
+const head2 = (title, right) => `<div class="row" style="justify-content:space-between;align-items:baseline"><b style="font-size:17px">${title}</b>${right ? `<b style="font-size:14px">${right}</b>` : ''}</div>`;
+/* exercise for day k: tap a row to log it right away, then − / + to fix the minutes */
+function dayExCard(k) {
+  const on = exOn(k); const walk = on.filter((w) => w.type === 'walk'); const wt = on.filter((w) => w.type === 'weight'); const oth = on.filter((w) => w.type !== 'walk' && w.type !== 'weight');
+  const sum = (a) => a.reduce((x, w) => x + (w.min || 0), 0);
+  const row = (key, ty, ic, name, list, step) => { const m = sum(list); const open = S.dex === key && list.length;
+    const pill = list.length ? `<span style="background:#FFF3B0;border-radius:14px;padding:5px 12px;font-size:14px;font-weight:700;white-space:nowrap">${m ? m + ' นาที' : 'ทำแล้ว'}</span>` : `<span class="small mut" style="white-space:nowrap">แตะเพื่อจด</span>`;
+    const ctl = open ? `<div class="row" style="gap:8px;padding:2px 0 8px 46px"><button class="step" style="width:36px;height:36px;font-size:18px" data-act="dexStep" data-k="${key}" data-v="${-step}" aria-label="ลด ${step} นาที">−</button><b style="font-size:20px;min-width:44px;text-align:center">${list[list.length - 1].min || 0}</b><button class="step" style="width:36px;height:36px;font-size:18px" data-act="dexStep" data-k="${key}" data-v="${step}" aria-label="เพิ่ม ${step} นาที">+</button><span class="small mut">นาที</span><span style="flex:1"></span><button class="link" data-act="dexDel" data-k="${key}" style="min-height:36px">ลบ</button></div>` : '';
+    return `<div style="${key !== 'weight' ? 'border-top:1px solid #F2EEE6;' : ''}"><button data-act="dexTap" data-k="${key}" data-ty="${ty}" style="width:100%;border:none;background:none;min-height:52px;padding:0;display:flex;align-items:center;gap:12px;text-align:left">${iconBox(ic, 18, 34)}<b style="flex:1;font-size:15px">${esc(name)}</b>${pill}${list.length ? `<span class="mut" style="display:flex;transform:rotate(${open ? 90 : 0}deg)">${chev('r', 14)}</span>` : ''}</button>${ctl}</div>`; };
+  const others = oth.map((w) => row('o:' + w.id, w.type, exIcon(w.type), w.name || EX_NAME[w.type] || 'อื่นๆ', [w], 5)).join('');
+  const total = sum(on);
+  return `<div class="card" style="display:flex;flex-direction:column;gap:2px">${head2('ขยับ', total ? total + ' นาที' : '')}
+    ${row('weight', 'weight', 'dumbbell', 'เวท', wt, 15)}${row('walk', 'walk', 'shoe', 'เดินลู่', walk, 5)}${others}
+    <button class="link" data-act="exOther" data-date="${k}" style="align-self:flex-start;min-height:40px;border-top:1px solid #F2EEE6;width:100%;text-align:left;padding:0">+ อย่างอื่น</button></div>`;
 }
 
 function vWeek() {
@@ -481,7 +512,7 @@ function vMe() {
   const p = db.profile; const tb = targetBase(p);
   const paceBtn = (k, label, icon) => `<button data-act="pace" data-v="${k}" style="border:none;border-radius:24px;padding:14px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;background:${p.pace === k ? '#FFF3B0;box-shadow:0 0 0 2.5px #E8B800' : 'var(--g)'}">${icon}<b style="font-size:15px">${label}</b><span class="small mut">${PACE[k].kg} kg/สัปดาห์</span></button>`;
   const stack = `<div role="img" aria-label="ใช้ต่อวัน ${fmt(baseTDEE(p))} กินได้ ${fmt(tb.value)}" style="align-self:stretch;display:flex;flex-direction:column;gap:6px;margin-top:4px"><div style="display:flex;height:16px;border-radius:8px;overflow:hidden"><span style="flex:${tb.value};background:#FFD000"></span><span style="flex:${Math.max(0, baseTDEE(p) - tb.value)};background:repeating-linear-gradient(135deg,#FFE6E0 0 5px,#fff 5px 10px);border:1.5px dashed #FF8A65;border-radius:0 8px 8px 0"></span></div><div class="row small mut" style="justify-content:space-between;font-size:11px"><span>กินได้ ${fmt(tb.value)}</span><span>ลด ${fmt(baseTDEE(p) - tb.value)}</span><span>ใช้ต่อวัน ${fmt(baseTDEE(p))}</span></div></div>`;
-  return hero(esc(p.name || 'ฉัน'), (p.sex === 'm' ? 'ชาย' : 'หญิง') + ' · ' + ageOf(p.birth) + ' ปี · ' + p.height + ' cm · เริ่ม ' + p.startWeight + ' kg', { pb: 70, right: mascot('happy', 90, chinLevel()) }) +
+  return hero(esc(p.name || 'ฉัน'), (p.sex === 'm' ? 'ชาย' : 'หญิง') + ' · ' + ageOf(p.birth) + ' ปี · ' + p.height + ' cm · เริ่ม ' + p.startWeight + ' kg', { pb: 70, back: 'today', right: mascot('happy', 90, chinLevel()) }) +
     `<div class="card lift" style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px"><span class="mut" style="font-size:14px">เป้ากินต่อวัน · เท่ากันทุกวัน</span><span><b style="font-size:46px">${fmt(goalOf())}</b> <span class="mut">kcal</span></span><span class="small mut">เกินนิดหน่อยไม่ถึง ${fmt(okOf())} ก็ยังนับว่าโอเค</span>
       <div class="row" style="gap:8px">${[...new Set([1500, 1600, 1650, 1700, db.profile.flatGoal || 1500])].sort((a, b) => a - b).map((v) => `<button class="chip ${(db.profile.flatGoal || 1500) === v ? 'on' : ''}" data-act="flatGoal" data-v="${v}">${fmt(v)}</button>`).join('')}</div>
       <span class="small mut" style="text-align:center;line-height:1.5">น้ำหนักไม่ขยับ 3 สัปดาห์ → ลดลง 100 · เหนื่อย/แรงยกตก → เพิ่ม 50</span>
@@ -1382,7 +1413,8 @@ const SKIN_DOT = (sz = 8) => `<span aria-hidden="true" style="display:inline-blo
 function skinRow(k = todayKey(), bare = false) {
   const on = skinOn(k); const isT = k === todayKey();
   const btn = ([v, l]) => { const e = on.find((x) => x.area === v); return `<button data-act="skinTap" data-v="${v}" data-d="${k}" aria-label="${l}${e ? ' ' + SKIN_N[e.count] : ''}" style="flex:1;min-width:0;border:none;border-radius:18px;padding:8px 2px 6px;background:${e ? '#FFF3B0' : 'transparent'};display:flex;flex-direction:column;align-items:center;gap:3px;position:relative">${skinFace(v, !!e)}<span style="font-size:12px;font-weight:${e ? 700 : 500};color:${e ? '#1F1F1F' : '#8A8A8A'};white-space:nowrap">${l}</span>${e ? `<span style="position:absolute;top:2px;right:6px;background:#1F1F1F;color:#fff;border-radius:9px;font-size:10px;font-weight:700;padding:1px 6px">${e.count === 1 ? '1' : e.count === 2 ? '2-3' : 'เยอะ'}</span>` : ''}</button>`; };
-  return `<div ${bare ? 'style="border-top:1px solid #F2EEE6;padding-top:12px"' : 'class="card" style="margin-top:10px;padding:10px 12px 8px"'}>${sleepLine(k)}<div class="row" style="justify-content:space-between;align-items:baseline;padding:0 4px"><b style="font-size:14px">${isT ? 'สิววันนี้' : 'สิว' + (bare ? '' : ' ' + thDate(k))}</b><span class="small mut">${on.length ? 'แตะซ้ำเพื่อเพิ่ม · แตะจนหายเพื่อลบ' : 'มีสิวขึ้น แตะตรงที่ขึ้น'}</span></div>
+  const day = bare === 'day';
+  return `<div ${day ? '' : bare ? 'style="border-top:1px solid #F2EEE6;padding-top:12px"' : 'class="card" style="margin-top:10px;padding:10px 12px 8px"'}>${day ? '' : sleepLine(k)}<div class="row" style="justify-content:space-between;align-items:baseline;padding:0 4px"><b style="font-size:${day ? 17 : 14}px">${day ? 'สิว' : isT ? 'สิววันนี้' : 'สิว' + (bare ? '' : ' ' + thDate(k))}</b><span class="small mut">${on.length ? 'แตะซ้ำเพื่อเพิ่ม · แตะจนหายเพื่อลบ' : 'มีสิวขึ้น แตะตรงที่ขึ้น'}</span></div>
     <div class="row" style="gap:4px;margin-top:6px">${Object.entries(SKIN_AREA).map(btn).join('')}</div></div>`;
 }
 
@@ -1677,9 +1709,10 @@ function breakCard() {
     <span class="small" style="line-height:1.5;color:#3E6A93">${ready ? 'คุมมาครบ 4 สัปดาห์แล้ว พักได้เลย ✓' : 'แนะนำทุก 4 สัปดาห์ · อีก ' + (27 - since) + ' วัน'}</span>
     <button class="btn ${ready ? '' : 'w'}" data-act="breakStart">เริ่มพัก 7 วัน</button></div>`;
 }
+function dexList(k, key) { return key.startsWith('o:') ? exOn(k).filter((w) => w.id === key.slice(2)) : exOn(k).filter((w) => w.type === key); }
 function exLog(type, extra = {}) {
   const w = { id: uid(), userId: db.userId, date: S.exDate || todayKey(), type, createdAt: new Date().toISOString(), schemaVersion: 1, ...extra };
-  db.workouts.push(w); save(); S.exDate = null; S.sheet = null; render(); openSheet({ type: 'exDone', id: w.id });
+  db.workouts.push(w); save(); S.exDate = null; S.sheet = null; render(); if (S.view === 'log') { toast('จด' + (w.name || EX_NAME[w.type]) + ' ลง' + (w.date === todayKey() ? 'วันนี้' : thDate(w.date))); return; } openSheet({ type: 'exDone', id: w.id });
 }
 function exDoneMsg(w, wk) {
   const g = db.exGoal; const leftW = g.walk - wk.walk; const leftL = g.weight - wk.weight;
@@ -1711,7 +1744,7 @@ function renderToast() {
 /* ================= actions ================= */
 const num = (v) => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : null; };
 const A = {
-  nav: (el) => { if (el.dataset.to === 'suggest') S.comboIdx = 0; if (el.dataset.to === 'pick') S.pick = {}; if (el.dataset.to === 'other') { S.q = ''; S.comp = null; } if (el.dataset.to === 'weighin') S.wi = {}; if (['today', 'week', 'me'].includes(el.dataset.to)) S.ctx = null; go(el.dataset.to); },
+  nav: (el) => { if (el.dataset.to === 'suggest') S.comboIdx = 0; if (el.dataset.to === 'pick') S.pick = {}; if (el.dataset.to === 'other') { S.q = ''; S.comp = null; } if (el.dataset.to === 'weighin') S.wi = {}; if (['today', 'week', 'me', 'log'].includes(el.dataset.to)) S.ctx = null; if (el.dataset.to === 'log' && el.closest('nav')) { S.logDate = addDays(todayKey(), -1); S.dex = null; S.dsl = null; } go(el.dataset.to); },
   back: (el) => { const to = el.dataset.to; if (['today', 'week', 'me'].includes(to)) S.ctx = null; go(to); },
   close: () => closeSheet(),
   overlay: (el, ev) => { if (ev.target === el) closeSheet(); },
@@ -1869,6 +1902,17 @@ const A = {
   rebaseYes: () => { const s = S.sheet; db.profile.calcWeight = s.w; save(); closeSheet(); render(); toast('เป้าใหม่ ' + fmt(s.to) + ' kcal', null, 'yay'); },
   afIcon: (el) => { S.af.icon = el.dataset.v; render(); },
   afAllIcons: () => { S.af.allIcons = !S.af.allIcons; render(); },
+  logPick: (el) => { S.logDate = el.dataset.d; S.dex = null; S.dsl = null; render(); },
+  dslStep: (el) => { const f = el.dataset.f; S.dsl[f] = minHm(hmMin(S.dsl[f]) + Number(el.dataset.v)); render(); },
+  dslWoke: () => { S.dsl.woke = !S.dsl.woke; render(); },
+  dslSave: () => { const d = S.dsl; db.sleep = db.sleep || {}; db.sleep[d.date] = { bed: d.bed, wake: d.wake, woke: d.woke ? 1 : 0, at: new Date().toISOString() }; save(); render(); toast('บันทึกการนอนแล้ว · หลับ ' + durTxt(sleepMin(d))); },
+  dexTap: (el) => { const k = S.logDate || addDays(todayKey(), -1); const key = el.dataset.k; const list = dexList(k, key);
+    if (list.length) { S.dex = S.dex === key ? null : key; render(); return; }
+    const ty = el.dataset.ty; const min = ty === 'walk' ? (db.exPrefs.walkMin || 40) : 60;
+    db.workouts.push({ id: uid(), userId: db.userId, date: k, type: ty, min, createdAt: new Date().toISOString(), schemaVersion: 1, ...(ty === 'walk' ? { incline: db.exPrefs.incline ?? null, speed: db.exPrefs.speed ?? null } : {}) });
+    save(); S.dex = key; render(); toast('จด' + EX_NAME[ty] + ' ' + min + ' นาที ลง' + (k === todayKey() ? 'วันนี้' : thDate(k))); },
+  dexStep: (el) => { const k = S.logDate || addDays(todayKey(), -1); const list = dexList(k, el.dataset.k); const w = list[list.length - 1]; if (!w) return; w.min = Math.min(300, Math.max(5, (w.min || 0) + Number(el.dataset.v))); if (w.type === 'walk') db.exPrefs.walkMin = w.min; save(); render(); },
+  dexDel: (el) => { const k = S.logDate || addDays(todayKey(), -1); const ids = dexList(k, el.dataset.k).map((w) => w.id); db.workouts = db.workouts.filter((w) => !ids.includes(w.id)); save(); S.dex = null; render(); toast('ลบแล้ว'); },
   logDay: (el) => { S.logDate = addDays(S.logDate || todayKey(), Number(el.dataset.d)); render(); },
   logAdd: (el) => { S.tray = []; S.bq = ''; S.bslot = el.dataset.slot; S.bdate = S.logDate || todayKey(); S.bback = 'log'; go('build'); },
   dayDone: (el) => markDay(el.dataset.date, 'done'),
@@ -1993,7 +2037,7 @@ document.addEventListener('click', (ev) => {
   const el = ev.target.closest('[data-act]'); if (!el || el.disabled) return;
   const act = el.dataset.act; if (A[act]) { if (act !== 'overlay') ev.stopPropagation(); A[act](el, ev); }
 });
-document.addEventListener('change', (ev) => { const el = ev.target; if (el.dataset && el.dataset.change === 'sleepTime' && el.value && S.sheet) { S.sheet[el.dataset.f] = el.value.slice(0, 5); renderLayer(); return; } if (el.dataset && el.dataset.change === 'periodPick' && el.value) { const v = el.value; periodEdit('บันทึกประจำเดือน ' + thDate(v), () => { if (!db.periods.includes(v)) db.periods.push(v); }); } });
+document.addEventListener('change', (ev) => { const el = ev.target; if (el.dataset && el.dataset.change === 'dslTime' && el.value && S.dsl) { S.dsl[el.dataset.f] = el.value.slice(0, 5); render(); return; } if (el.dataset && el.dataset.change === 'sleepTime' && el.value && S.sheet) { S.sheet[el.dataset.f] = el.value.slice(0, 5); renderLayer(); return; } if (el.dataset && el.dataset.change === 'periodPick' && el.value) { const v = el.value; periodEdit('บันทึกประจำเดือน ' + thDate(v), () => { if (!db.periods.includes(v)) db.periods.push(v); }); } });
 document.addEventListener('input', (ev) => {
   const el = ev.target; const k = el.dataset && el.dataset.input; if (!k) return;
   if (k === 'q') { S.q = el.value; S.comp = null; refreshResults(); return; }
