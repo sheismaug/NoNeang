@@ -75,8 +75,10 @@ const priceKey = (e) => e.foodId || e.name;
 function priceFor(id, name) { const mine = db.prices || {}; const T = typeof PRICES === 'undefined' ? {} : PRICES;
   const x = (id && mine[id]) || (name && mine[name]) || (id && T[id]) || (name && T[name]); return x && x.b > 0 ? x : null; }
 function priceBase(e) { const f = e.foodId ? resolveFood(e.foodId) : null;
+  if (f && f.raw) return { mult: f.price1 * (f.kind === 'sized' ? (e.grams || f.def) / 100 : e.qty || 1), unit: e.unitLabel || f.unit };
   if (f && f.kind === 'sized') return { mult: (e.grams || f.def || 100) / 100, unit: '100 g' };
   if (f) return { mult: e.qty || 1, unit: f.unit || 'มื้อ' };
+  if (e.part) return { mult: (e.qty || 1) * e.part, unit: e.grams ? Math.round(e.grams / (e.qty || 1) / e.part) + ' g' : r1(1 / e.part) + ' ' + String(e.unitLabel || '').replace(/^[\d.]+\s*/, '') };
   const q = e.qty || 1; return { mult: q, unit: q === 1 ? (e.unitLabel || 'ครั้ง') : (String(e.unitLabel || '').replace(/^[\d.]+\s*/, '') || 'ครั้ง') }; }
 function costOf(e) { const p = priceFor(e.foodId, e.name); return p ? { b: p.b * priceBase(e).mult, est: !!p.e } : null; }
 function costSum(list) { let b = 0, est = false, n = 0; list.forEach((e) => { const c = costOf(e); if (c) { b += c.b; n++; est = est || c.est; } }); return n ? { b, est, n } : null; }
@@ -169,7 +171,8 @@ function addEntry(food, opt = {}) {
   const date = opt.date || (S.ctx && S.ctx.date) || todayKey(); const slot = opt.slot || (S.ctx && S.ctx.slot) || slotNow();
   const qty = opt.qty || 1;
   const unit = food.kind === 'sized' ? (opt.grams || food.def) + ' g' : qty + ' ' + (food.unit || 'หน่วย');
-  const e = { id: uid(), userId: db.userId, date, slot, foodId: food.id, name: food.name, icon: food.icon, cat: food.cat, qty, grams: opt.grams || null, unitLabel: unit, k: r1(n.k), p: r1(n.p), f: r1(n.f), src: opt.src || food.src || 'dict', createdAt: new Date().toISOString(), schemaVersion: 1 };
+  const e = { id: uid(), userId: db.userId, date, slot, foodId: food.raw ? null : food.id, name: food.name, icon: food.icon, cat: food.cat, qty, grams: opt.grams || null, unitLabel: opt.label || unit, k: r1(n.k), p: r1(n.p), f: r1(n.f), src: opt.src || food.src || 'dict', createdAt: new Date().toISOString(), schemaVersion: 1 };
+  if (food.raw) e.part = priceBase({ foodId: food.id, qty, grams: e.grams }).mult / qty;
   db.entries.push(e); food.lastUsed = e.createdAt; food.uses = (food.uses || 0) + 1; save();
   return e;
 }
@@ -203,35 +206,54 @@ function ring(pct, size, stroke, col, track, over = 0) {
 const fillTile = (key, pct, col, tint) => `<span class="ic" style="width:46px;height:46px;border-radius:15px;background:linear-gradient(to top,${col} ${pct}%,${tint} ${pct}%)">${svgI(key, 28)}</span>`;
 
 /* ================= views ================= */
+/* the meal picked on Today: what the log button logs into. Goes back to "now" when the time of day moves on. */
+const homeSlot = () => (S.homeSlot && S.homeSlotNow === slotNow() ? S.homeSlot : slotNow());
+const setHomeSlot = (id) => { S.homeSlot = id; S.homeSlotNow = slotNow(); };
+/* outfits for the girl on Today. Nothing picked yet = the seasonal one in December, stripes otherwise. */
+const COSTUMES = [{ id: 'stripe', name: 'เสื้อลาย', src: 'w/today-girl.webp', right: -22 }, { id: 'santa', name: 'ซานต้า', src: 'w/girl-santa.webp', right: -8 }, { id: 'deer', name: 'กวางน้อย', src: 'w/girl-deer.webp', right: -14 }];
+const costume = () => COSTUMES.find((c) => c.id === db.costume) || COSTUMES[todayKey().slice(5, 7) === '12' ? 1 : 0];
+const slotName = (id) => SLOTS.find((x) => x.id === id).name;
+const PLUS = (px = 14) => `<svg width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="#1F1F1F" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`;
 function vToday() {
-  const k = todayKey(); const t = totals(k); const goal = goalOf(k); const rem = goal - t.k; const over = rem < 0;
-  const pT = proteinTarget(); const h = new Date().getHours();
-  let mood = 'happy'; if (breakOn()) mood = 'vacay'; else if (over) mood = 'calm'; else if (h >= 22 || h < 4) mood = 'sleepy'; else if (h < 10 && !entriesOn(k).length) mood = 'morning'; else if (t.p >= pT) mood = 'proud';
-  const greet = h >= 22 || h < 4 ? 'ดึกแล้วนะ' : h < 11 ? 'อรุณสวัสดิ์' : h < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น';
-  const sug = suggestCombos(k, S.store);
-  const best = sug.combos[0];
-  const eq = !over && best ? `<button class="card" data-act="nav" data-to="suggest" style="border:none;width:calc(100% - 32px);margin-top:10px;background:var(--yll);box-shadow:none;padding:8px 12px;display:flex;align-items:center;gap:8px;text-align:left">
-      <span style="font-size:13px;font-weight:700;white-space:nowrap">ยังกินได้ ≈</span>
-      <span class="row" style="gap:4px;flex:1;flex-wrap:wrap">${best.items.map((i) => iconBox(i.food.icon, 20, 32) + `<span style="font-size:12px;font-weight:700">${i.food.kind === 'sized' ? i.grams + 'g' : '×' + i.qty}</span>`).join('')}</span>${chev('r', 16)}</button>`
-    : over ? `<div class="card" style="margin-top:10px;background:var(--greenL);box-shadow:none;padding:10px 14px;display:flex;align-items:center;gap:10px">${mascot('calm', 40)}<div><div style="font-size:14px;font-weight:700">ไม่เป็นไร พรุ่งนี้ค่อยว่ากัน</div><div class="small mut">วันเดียวไม่เปลี่ยนแนวโน้มรายสัปดาห์</div></div></div>` : '';
-  const meals = mealFoods().map((m) => `<button data-act="logMeal" data-id="${m.id}" aria-label="บันทึก ${esc(m.full)}" style="border:none;border-radius:24px;background:#fff;box-shadow:0 6px 18px rgba(31,31,31,.07);padding:10px 4px;display:flex;flex-direction:column;align-items:center;gap:4px">${iconBox(m.icon, 30, 48, 18).replace(/background:[^;"]+/, 'background:#FFF3B0')}<span style="font-size:14px;font-weight:700">${esc(m.name)}</span><span class="small mut">${fmt(m.n.k)} kcal</span></button>`).join('');
-  const cnt = entriesOn(k).length;
-  const stk = streakInfo().cur;
-  return hero('<button data-act="nav" data-to="me" aria-label="หน้าฉัน · ตั้งค่า" style="border:none;background:none;padding:0;display:inline-flex;align-items:center;gap:10px;font:inherit;color:inherit;text-align:left"><span style="width:38px;height:38px;border-radius:19px;background:rgba(255,255,255,.6);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F1F1F" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span><span style="font-size:32px">' + esc(db.profile.name || 'สวัสดี') + '</span></button>', thDate(k) + '<br><span style="display:inline-flex;gap:6px;flex-wrap:wrap">' + flameChip(stk) + (breakOn() ? `<button data-act="nav" data-to="me" style="border:none;background:#fff;border-radius:20px;padding:4px 12px 4px 4px;display:inline-flex;align-items:center;gap:6px"><span class="ic" style="width:28px;height:28px;border-radius:14px;background:#E3F3FD">${svgI('palm', 22)}</span><b style="font-size:13px">พักเครื่อง ${breakOn().day}/7</b></button>` : waistPill()) + '</span>', { pb: 120, right: `<span style="position:relative;display:block"><span style="transform:rotate(-6deg);display:block">${mascot(mood, 108, chinLevel(), 'มาสคอต NoNeang')}</span></span>` }) +
-    `<div class="card" style="margin-top:-104px;position:relative;padding:16px">
-      <div class="row" style="gap:14px">
-        <div style="position:relative;width:138px;height:138px;flex-shrink:0">${breakOn() ? ring(t.k / goal, 138, 16, '#4AA8E0', '#DCEEFB', over ? (t.k - goal) / goal : 0) : ring(t.k / goal, 138, 16, '#FFD000', '#FFF3B0', over ? (t.k - goal) / goal : 0)}
-          <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">${over ? `<span class="small mut" style="font-weight:600">เกินมา</span><span style="font-size:32px;font-weight:700;color:#C2522E">${fmt(-rem)}</span><span class="small mut" style="font-weight:600">kcal</span>` : `<span style="font-size:34px;font-weight:700;line-height:1.05">${fmt(rem)}</span><span class="small mut" style="font-weight:600">kcal เหลือ</span><span style="font-size:11px;color:#8A8A8A;margin-top:2px">จาก ${fmt(goal)}</span>`}</div></div>
-        <div style="flex:1;display:flex;flex-direction:column;gap:10px">
-          <div class="row">${fillTile('chicken', Math.min(100, t.p / pT * 100), '#FFC4A3', '#FFF1EA')}<div><div style="font-size:13px;font-weight:700">Protein <span class="mut" style="font-weight:500">${Math.round(t.p)}/${pT}</span></div><div class="small mut">${t.p >= pT ? 'ครบแล้ว ✓' : 'ขาด ' + Math.round(pT - t.p) + ' g'}</div></div></div>
-          <div class="row">${fillTile('veg', Math.min(100, t.f / FIBER * 100), '#B7E0C2', '#F1F8F2')}<div><div style="font-size:13px;font-weight:700">Fiber <span class="mut" style="font-weight:500">${Math.round(t.f)}/${FIBER}</span></div><div class="small mut">${t.f >= FIBER ? 'ครบแล้ว ✓' : 'ขาด ' + Math.round(FIBER - t.f) + ' g'}</div></div></div>
-        </div></div>
-      ${exRow()}
-      <div class="row" style="gap:8px;margin-top:10px"><span style="font-size:13px;font-weight:700;white-space:nowrap;min-width:62px">วันนี้มี</span><div style="flex:1;min-width:0">${shiftChip(k)}</div></div>${rescueLink(k)}</div>` + coachCheckCard() + coachShiftCard() + coachWeekRow() + todayBody() + (over ? '' : kannCard(k, rem)) + nav();
+  const k = todayKey(); const t = totals(k); const goal = goalOf(k); const rem = goal - t.k; const over = rem < 0; const br = breakOn(); const st = shiftType(k);
+  const sub = `<div class="row" style="gap:8px;margin-top:3px;flex-wrap:wrap;font-size:14px">${st && SHIFT_T[st] ? `<button data-act="sheet" data-type="shiftTip" style="border:none;background:none;padding:4px 0;font-size:14px;color:var(--mut)">${SHIFT_T[st].label} เริ่ม ${hm(SHIFT_T[st].from)}</button>` : ''}${br ? `<button data-act="nav" data-to="me" style="border:none;background:#E3F3FD;border-radius:14px;padding:4px 10px;font-size:13px;font-weight:700">พักเครื่อง ${br.day}/7</button>` : waistPill()}</div>`;
+  const head = `<div style="padding:calc(16px + env(safe-area-inset-top)) 20px 0;display:flex;align-items:flex-start;gap:12px"><div style="flex:1;min-width:0"><h1 style="margin:0;font-size:24px;font-weight:700;line-height:1.25">${thDate(k)}</h1>${sub}</div>
+    <span role="img" aria-label="จดติดต่อกัน ${streakInfo().cur} วัน" style="display:inline-flex;align-items:center;gap:3px;height:40px;font-size:15px;font-weight:700">${svgI('flame', 20)}${streakInfo().cur}</span>
+    <button data-act="nav" data-to="me" aria-label="หน้าฉัน · ตั้งค่า" class="back" style="width:40px;height:40px;background:#F6F5F1"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F1F1F" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button></div>`;
+  const pct = Math.max(0, rem / goal); const col = br ? '#4AA8E0' : pct < 0.12 ? '#FF9F5A' : '#FFD000';
+  const nut = (ic, l, ate, goalG) => `<div class="row" style="gap:9px">${iconBox(ic, 21, 36)}<div style="line-height:1.3"><div class="mut" style="font-size:13px">${l}</div><b style="font-size:16px;white-space:nowrap">${Math.round(ate)}<span class="mut" style="font-weight:500">/${goalG} g</span></b></div></div>`;
+  const hero = `<div style="position:relative;height:318px;overflow:hidden"><span style="position:absolute;right:-60px;bottom:-80px;width:280px;height:280px;border-radius:50%;background:${br ? '#E3F3FD' : '#FFF6D6'}"></span>
+    <button data-act="sheet" data-type="costume" aria-label="เปลี่ยนชุด" style="position:absolute;right:${costume().right}px;bottom:0;width:176px;height:220px;border:none;background:none;padding:0"><img src="${costume().src}" alt="" width="176" height="220" style="display:block"></button>
+    <button data-act="${COACH && COACH.week === mondayOf(k) ? 'sheet' : 'noop'}" data-type="coachWeek" aria-label="${over ? 'เกินมา ' + fmt(-rem) : 'กินได้อีก ' + fmt(rem)} kcal จาก ${fmt(goal)} · ดูงบของสัปดาห์" style="position:absolute;left:18px;top:12px;width:196px;height:196px;border:none;background:none;padding:0;border-radius:98px">${ring(over ? 0 : pct, 196, 16, col, over ? '#FFD9C7' : '#F0EEE8')}
+      <span style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15"><span class="mut" style="font-size:15px">${over ? 'เกินมา' : 'กินได้อีก'}</span><b style="font-size:48px;letter-spacing:-.5px;${over ? 'color:#C2522E' : ''}">${fmt(Math.abs(rem))}</b><span class="mut" style="font-size:14px">จาก ${fmt(goal)} kcal</span></span></button>
+    <div style="position:absolute;left:24px;bottom:4px;display:flex;flex-direction:column;gap:10px">${nut('chicken', 'โปรตีน', t.p, proteinTarget())}${nut('veg', 'ไฟเบอร์', t.f, FIBER)}</div></div>`;
+  return head + hero + coachCheckCard() + `<div style="padding:14px 16px 0">${mealStrip(k)}<button data-act="openBuild" class="btn" style="margin-top:10px;height:58px;border-radius:29px;font-size:18px;gap:10px"><span class="ic" style="width:28px;height:28px;border-radius:14px;background:#fff">${PLUS(13)}</span>จดมื้อ${slotName(homeSlot())}</button></div>` + todayTiles(k) + `<div style="padding:24px 20px 0"><b style="font-size:18px;display:block;margin-bottom:4px">วันนี้กินอะไรไป</b>${mealList(k)}</div>` + `<div style="padding:0 4px">${finishDayCard()}</div>` + nav();
+}
+/* kcal per meal at a glance; tap = pick the meal the log button logs into */
+function mealStrip(k) {
+  const cur = homeSlot();
+  return `<div role="radiogroup" aria-label="เลือกมื้อที่จะจด" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px">${SLOTS.map((s) => { const on = s.id === cur; const list = entriesOn(k).filter((e) => e.slot === s.id); const sum = fmt(list.reduce((a, e) => a + e.k, 0));
+    return `<button role="radio" aria-checked="${on}" aria-label="${s.name}${list.length ? ' ' + sum + ' kcal' : ''}" data-act="homeSlotPick" data-v="${s.id}" style="border:none;background:none;padding:6px 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px"><span class="ic" style="width:46px;height:46px;border-radius:23px;background:${on ? '#FFF3B0;box-shadow:0 0 0 2px #FFD000' : '#F6F5F1'}">${slotSvg(s.id, 24)}</span><span style="font-size:13px;font-weight:${on ? 700 : 500};color:${on ? 'var(--ink)' : 'var(--mut)'};white-space:nowrap">${s.name}</span><span style="font-size:13px;font-weight:700;height:17px">${list.length ? sum : ''}</span></button>`; }).join('')}</div>`;
+}
+/* all five meals of a day in one list, folded until tapped. Drag a food by its grip (or hold the row) onto another meal to move it there. */
+const GRIP = '<svg width="12" height="18" viewBox="0 0 12 18" fill="#B9B5AA" aria-hidden="true"><circle cx="3" cy="3" r="1.6"/><circle cx="9" cy="3" r="1.6"/><circle cx="3" cy="9" r="1.6"/><circle cx="9" cy="9" r="1.6"/><circle cx="3" cy="15" r="1.6"/><circle cx="9" cy="15" r="1.6"/></svg>';
+function mealList(k) {
+  return SLOTS.map((s, si) => { const es = entriesOn(k).filter((e) => e.slot === s.id); const c = costSum(es); const fk = k + s.id; const open = !!(S.mopen || {})[fk];
+    const head = `<div class="row" style="gap:10px;min-height:46px">${es.length ? `<button data-act="mealFold" data-k="${fk}" aria-expanded="${open}" style="flex:1;min-width:0;min-height:46px;border:none;background:none;padding:0;display:flex;align-items:center;gap:10px;text-align:left">` : '<span style="flex:1;display:flex;align-items:center;gap:10px">'}<span style="display:flex;width:26px;justify-content:center">${slotSvg(s.id, 24)}</span><b style="font-size:16px;white-space:nowrap;${es.length ? '' : 'font-weight:500;color:var(--mut)'}">${s.name}</b>${es.length ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8A867C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;transform:rotate(${open ? 180 : 0}deg)"><path d="M6 9l6 6 6-6"/></svg>` : ''}<span style="flex:1"></span>${c ? `<span class="mut" style="font-size:13px;white-space:nowrap">${baht(c)}</span>` : ''}${es.length ? `<b style="font-size:15px;white-space:nowrap">${fmt(es.reduce((a, e) => a + e.k, 0))}</b></button>` : '</span>'}<button data-act="logAdd" data-slot="${s.id}" data-date="${k}" aria-label="เพิ่มมื้อ${s.name}" style="width:34px;height:34px;border-radius:17px;border:none;background:#F6F5F1;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0">${PLUS(13)}</button></div>`;
+    const rows = !open ? '' : es.map((e) => `<div data-drag="${e.id}" class="food${S.moved === e.id ? ' moved' : ''}"><button data-act="sheet" data-type="edit" data-id="${e.id}" style="flex:1;min-width:0;border:none;background:none;padding:8px 0 8px 8px;display:flex;align-items:center;gap:10px;text-align:left">${iconBox(e.icon, 20, 34)}<span style="flex:1;min-width:0"><span style="font-size:15px;font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(e.name)}</span><span class="mut" style="font-size:13px">${esc(e.unitLabel)}</span></span><span style="font-size:15px">${fmt(e.k)}</span></button><span data-grip="1" aria-hidden="true" class="grip">${GRIP}</span></div>`).join('');
+    return `<div data-slotzone="${s.id}" style="${si ? 'border-top:1px solid #F0EDE5;' : ''}">${head}${rows}</div>`; }).join('');
+}
+/* the three things logged once a day */
+function todayTiles(k) {
+  const s = sleepOf(k); const ex = exOn(k); const mins = ex.reduce((a, w) => a + (w.min || 0), 0); const sk = skinOn(k);
+  const tile = (act, extra, ic, l, val, done) => `<button data-act="${act}" ${extra} aria-label="${l} ${val}" style="flex:1;min-width:0;border:none;text-align:left;border-radius:22px;background:${done ? '#F8F7F3' : '#fff;box-shadow:inset 0 0 0 1.5px #E8E5DC'};padding:12px"><span style="height:30px;display:flex;align-items:center;justify-content:space-between">${ic}${done ? '' : `<span class="ic" style="width:24px;height:24px;border-radius:12px;background:#F6F5F1">${PLUS(11)}</span>`}</span><span class="mut" style="font-size:13px;display:block;margin-top:6px">${l}</span><span style="font-size:15px;font-weight:700;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${val}</span></button>`;
+  const face = skinFace(sk.length && sk[0].area !== 'ot' ? sk[0].area : 'jw', sk.length > 0).replace(/width="38" height="38"/, 'width="32" height="32"');
+  const exIc = ex.length ? exIcon(ex[ex.length - 1].type) : 'shoe';
+  return `<div style="display:flex;gap:8px;padding:18px 16px 0">${tile('sleepOpen', `data-d="${k}"`, SLEEP_IC(24), 'นอน', s ? durTxt(sleepMin(s)) : 'ยังไม่ได้จด', !!s)}${tile('sheet', 'data-type="move"', svgI(exIc, 26), 'ขยับ', ex.length ? (mins ? mins + ' นาที' : 'ทำแล้ว') : 'ยังไม่ได้จด', ex.length > 0)}${tile('sheet', 'data-type="skin"', face, 'สิว', sk.length ? (sk.length > 1 ? sk.length + ' จุด' : SKIN_AREA[sk[0].area].split('/')[0] + ' ' + SKIN_N[sk[0].count]) : 'ไม่มี', sk.length > 0)}</div>`;
 }
 
 /* KANN recipes that fit what is left today (kann.js is generated from KANN's library). Changes daily, skips dairy/cocoa. */
-function kannCard(k, rem) {
+function kannCard(k, rem, bare) {
   if (rem < 80) return '';
   let h = 7; for (const c of k) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   const rot = (arr, n) => { const o = []; for (let i = 0; i < Math.min(n, arr.length); i++) o.push(arr[(h + i) % arr.length]); return o; };
@@ -248,8 +270,8 @@ function kannCard(k, rem) {
   const sec = (t) => `<span class="small mut" style="display:block;font-weight:700;font-size:12px;margin-top:10px">${t}</span>`;
   const rowM = (it, i) => `<div class="row" style="padding:9px 0;gap:12px;${i ? 'border-top:1px solid #F2EEE6' : ''}">${iconBox(it.icon, 20, 40)}<span style="flex:1;min-width:0"><b style="display:block;font-size:15px">${esc(it.name)}</b><span class="small mut">${fmt(it.k)} kcal · โปรตีน ${Math.round(it.p)} g</span></span><button data-act="rescueLog" data-n="${esc(it.name)}" style="border:none;border-radius:16px;background:#FFF3B0;height:32px;padding:0 12px;font-size:13px;font-weight:700;white-space:nowrap">+ จด</button></div>`;
   const rowK = (r, i) => `<button data-act="openKann" style="width:100%;border:none;background:none;padding:9px 0;display:flex;align-items:center;gap:12px;text-align:left;${i ? 'border-top:1px solid #F2EEE6' : ''}"><span class="ic" style="width:40px;height:40px;border-radius:14px;background:#FFF3B0;font-size:21px;flex-shrink:0">${esc(r.e)}</span><span style="flex:1;min-width:0"><b style="display:block;font-size:15px">${esc(r.n)}</b><span class="small mut">${fmt(r50(r.k))} kcal · โปรตีน ${r5(r.p)} g${r.min ? ' · ' + r.min + ' นาที' : ''}</span></span>${chev('r', 16)}</button>`;
-  return `<div class="card" style="margin-top:14px;padding:14px 16px 8px">
-    <b style="font-size:16px">เหลือ ~${fmt(r50(rem))} kcal กินเพิ่มได้</b>
+  return `<div ${bare ? '' : 'class="card" style="margin-top:14px;padding:14px 16px 8px"'}>
+    ${bare ? '' : `<b style="font-size:16px">เหลือ ~${fmt(r50(rem))} kcal กินเพิ่มได้</b>`}
     ${mine.length ? sec('ที่กินประจำ') + mine.map(rowM).join('') : ''}
     ${kann.length ? sec('ลองทำจาก KANN') + kann.map(rowK).join('') : ''}</div>`;
 }
@@ -401,12 +423,7 @@ function vLog() {
   const strip = [...Array(8)].map((_, i) => addDays(T, i - 7)).map((d) => { const on = d === k; const has = entriesOn(d).length || LOGGED(d);
     return `<button data-act="logPick" data-d="${d}" aria-label="${thDate(d)}" aria-pressed="${on}" style="flex:1;min-width:0;border:none;background:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0"><span style="font-size:12px;color:${on ? 'var(--ink)' : 'var(--mut)'};font-weight:${on ? 700 : 500};white-space:nowrap">${d === T ? 'วันนี้' : TH_DAY[parseKey(d).getDay()]}</span><span style="width:34px;height:34px;border-radius:17px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;${on ? 'background:var(--ink);color:#fff' : ''}">${parseKey(d).getDate()}</span><span style="width:6px;height:6px;border-radius:3px;background:${has ? '#FFB800' : 'transparent'}"></span></button>`; }).join('');
   const head = (title, right) => `<div class="row" style="justify-content:space-between;align-items:baseline"><b style="font-size:17px">${title}</b>${right ? `<span style="font-size:14px">${right}</span>` : ''}</div>`;
-  const plus = (act, extra, label) => `<button data-act="${act}" ${extra} aria-label="${label}" style="width:34px;height:34px;border-radius:17px;border:1.5px solid #E8E2D0;background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1F1F1F" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`;
-  const items = SLOTS.map((s, si) => { const es = entriesOn(k).filter((e) => e.slot === s.id); const sum = es.reduce((a, e) => a + e.k, 0); const c = costSum(es);
-    const row = `<div class="row" style="gap:10px;min-height:40px"><span style="display:flex;width:22px;justify-content:center">${slotSvg(s.id)}</span><b style="font-size:15px">${s.name}</b><span style="flex:1"></span>${c ? `<span class="small mut" style="white-space:nowrap">${baht(c)}</span>` : ''}${es.length ? `<span style="font-size:14px;white-space:nowrap">${fmt(sum)}</span>` : ''}${plus('logAdd', `data-slot="${s.id}"`, 'เพิ่ม' + s.name)}</div>`;
-    const rows = es.map((e) => `<button data-act="sheet" data-type="edit" data-id="${e.id}" data-drag="${e.id}" style="-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;border:none;background:var(--g);border-radius:16px;min-height:52px;padding:0 14px 0 8px;display:flex;align-items:center;gap:10px;text-align:left;width:100%">${iconBox(e.icon, 20, 34, 12)}<span style="flex:1;min-width:0"><b style="font-size:15px">${esc(e.name)}</b><span class="small mut" style="display:block">${esc(e.unitLabel)}${e.src === 'est' ? ' · ค่าประมาณ' : ''}</span></span><b style="font-size:15px">${fmt(e.k)}</b></button>`).join('');
-    return `<div data-slotzone="${s.id}" style="display:flex;flex-direction:column;gap:8px;padding:6px 0;${si ? 'border-top:1px solid #F2EEE6;' : ''}border-radius:12px;transition:background .15s">${row}${rows}</div>`; }).join('');
-  const eat = `<div class="card" style="display:flex;flex-direction:column;gap:4px">${head('กิน', `<b>${fmt(t.k)}</b> <span class="mut">/ ${fmt(goal)} kcal</span>`)}${items}${entriesOn(k).length > 1 ? '<span class="small mut" style="text-align:center;font-size:11px;margin-top:4px">กดค้างที่รายการแล้วลาก เพื่อย้ายมื้อ</span>' : ''}</div>`;
+  const eat = `<div class="card">${head('กิน', `<b>${fmt(t.k)}</b> <span class="mut">/ ${fmt(goal)} kcal</span>`)}${mealList(k)}</div>`;
   const bottom = !LOGGED(k) && entriesOn(k).length ? `<div class="grid2" style="margin:18px 16px 0;gap:8px"><button class="btn" data-act="dayDone" data-date="${k}">จดครบแล้ว ✓</button><button class="btn w" data-act="daySpecial" data-date="${k}" style="font-size:14px">${svgI('cake', 18)} วันมื้อพิเศษ</button></div>` : !LOGGED(k) && k < T ? `<div style="margin:18px 16px 0"><button class="btn w" data-act="daySpecial" data-date="${k}" style="font-size:14px;width:100%">${svgI('cake', 18)} วันมื้อพิเศษ · ไม่ได้จด</button></div>` : '';
   return `<div class="top"><div><h1>ย้อนหลัง</h1></div></div>
     <div class="card" style="display:flex;padding:6px 4px;margin-top:4px">${strip}</div>
@@ -625,6 +642,14 @@ function sheetHtml() {
       <div class="grid3" style="gap:8px">${keys}</div><button class="btn" data-act="watchSave">บันทึก</button>`);
   }
   if (s.type === 'cost') return wrap(costSheet(s, closeBtn));
+  const ttl = (t) => `<div class="row"><b style="flex:1;font-size:20px">${t}</b>${closeBtn}</div>`;
+  if (s.type === 'move') return wrap(ttl('วันนี้ขยับ') + `${exRow()}`);
+  if (s.type === 'costume') return wrap(ttl('วันนี้ใส่ชุดไหนดี') + `<div role="radiogroup" aria-label="เลือกชุด" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">${COSTUMES.map((c) => { const on = c.id === costume().id;
+    return `<button role="radio" aria-checked="${on}" data-act="costumePick" data-v="${c.id}" style="border:none;border-radius:22px;min-width:0;padding:10px 0 12px;background:${on ? '#FFF3B0;box-shadow:inset 0 0 0 2px #FFD000' : '#F8F7F3'};overflow:hidden"><img src="${c.src}" alt="" style="display:block;width:100%;aspect-ratio:4/5;object-fit:contain"><span style="display:block;margin-top:8px;font-size:15px;font-weight:${on ? 700 : 500}">${c.name}</span></button>`; }).join('')}</div>`);
+  if (s.type === 'skin') return wrap(ttl('สิววันนี้') + skinRow(todayKey(), 'day').replace('>สิว</b>', '></b>'));
+  if (s.type === 'shiftTip') { const st = shiftType(todayKey()); return st && SHIFT_T[st] ? wrap(ttl(SHIFT_T[st].label + ' · เริ่ม ' + hm(SHIFT_T[st].from)) + `<span style="font-size:16px;line-height:1.6">${esc(shiftTip(st))}</span>`) : ''; }
+  if (s.type === 'ideas') { const rem = goalOf(todayKey()) - totals(todayKey()).k; return wrap(ttl('เหลือ ' + fmt(rem) + ' kcal กินอะไรได้บ้าง') + (kannCard(todayKey(), rem, true) || '<span class="mut">เหลือไม่มากแล้ว วันนี้พอแค่นี้ก็ได้</span>')); }
+  if (s.type === 'pastMeals') return wrap(ttl('เอามื้อก่อนมาปรับ') + `<div>${pastMeals().map((m, i) => `<button data-act="pastPick" data-d="${m.date}" data-slot="${m.slot}" style="width:100%;border:none;background:none;text-align:left;display:flex;align-items:center;gap:12px;padding:12px 0;${i ? 'border-top:1px solid #F0EDE5' : ''}"><span class="ic" style="width:40px;height:40px;border-radius:20px;background:#F6F5F1">${slotSvg(m.slot)}</span><span style="flex:1;min-width:0"><b style="font-size:15px;display:block">${m.date === todayKey() ? 'วันนี้' : m.date === addDays(todayKey(), -1) ? 'เมื่อวาน' : thDate(m.date)} ${slotName(m.slot)}</b><span class="mut" style="font-size:13.5px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${m.es.map((e) => esc(partName(e.name))).join(', ')}</span></span><b style="font-size:15px">${fmt(m.es.reduce((a, e) => a + e.k, 0))}</b></button>`).join('')}</div>`);
   if (s.type === 'edit') {
     const e = db.entries.find((x) => x.id === s.id); if (!e) return '';
     const q = s.qty ?? e.qty; const slot = s.slot ?? e.slot;
@@ -654,11 +679,6 @@ function sheetHtml() {
     return wrap(`<div class="row"><b style="flex:1;font-size:19px">น้ำหนักเป้าหมาย</b>${closeBtn}</div>
       <div class="row" style="justify-content:center;gap:16px"><button class="step" data-act="goalWStep" data-d="-1" aria-label="ลด">−</button><b style="font-size:44px;min-width:110px;text-align:center">${g}<span style="font-size:18px;color:var(--mut)"> kg</span></b><button class="step" data-act="goalWStep" data-d="1" aria-label="เพิ่ม">+</button></div>
       <span class="small mut" style="text-align:center">กราฟจะมีจุดบอกทุก 1 kg</span><button class="btn" data-act="goalWSave">บันทึก</button>`);
-  }
-  if (s.type === 'homeSlot') {
-    const cur = S.homeSlot || slotNow();
-    return wrap(`<div class="row"><b style="flex:1;font-size:19px">บันทึกลงมื้อไหน?</b>${closeBtn}</div>
-      <div style="display:flex;flex-direction:column;gap:8px">${SLOTS.map((x) => `<button data-act="homeSlotPick" data-v="${x.id}" style="border:none;border-radius:18px;min-height:56px;padding:0 14px;display:flex;align-items:center;gap:12px;background:${x.id === cur ? '#FFF3B0;box-shadow:0 0 0 2px #FFD000' : 'var(--g)'}"><span class="ic" style="width:36px;height:36px;border-radius:18px;background:#fff">${slotSvg(x.id)}</span><b style="flex:1;text-align:left;font-size:16px">${x.name}</b><span class="small mut">${x.id === slotNow() ? 'ตอนนี้' : ''}</span></button>`).join('')}</div>`);
   }
   if (s.type === 'walk') {
     const P = db.exPrefs; const m = s.min ?? P.walkMin; const opts = [30, 40, 50, 60]; const custom = !opts.includes(m);
@@ -690,15 +710,6 @@ function sheetHtml() {
     const md = s.date || todayKey(); const on = exOn(md);
     return wrap(`<div class="row"><b style="flex:1;font-size:19px">ขยับ${md === todayKey() ? 'วันนี้' : ' ' + thDate(md)}</b>${closeBtn}</div>
       <div style="border-radius:20px;border:1px solid #F2EEE6;overflow:hidden">${on.length ? on.map((w) => `<div class="row" style="padding:10px 12px;border-bottom:1px solid #F2EEE6">${iconBox(exIcon(w.type), 20, 36)}<span style="flex:1"><b style="font-size:14px">${esc(w.name || EX_NAME[w.type])}</b><span class="small mut" style="display:block">${w.min ? w.min + ' นาที' : ''}</span></span><button class="chip" data-act="exUndo" data-id="${w.id}">ลบ</button></div>`).join('') : '<p class="small mut" style="padding:12px">ยังไม่มี</p>'}</div>`);
-  }
-  if (s.type === 'plate') {
-    const pl = s.id.startsWith('meal:') ? null : (db.plates || []).find((x) => x.id === s.id); const items = pl ? pl.items : [{ foodId: s.id.slice(5), qty: 1 }];
-    const tot = plateNutr(items);
-    return wrap(`<div class="row"><span style="flex:1"><b style="font-size:19px;display:block">${esc(plateName(pl, items))}</b><span class="small mut">${items.length} อย่าง · ${fmt(tot.k)} kcal · P ${Math.round(tot.p)} g</span></span>${closeBtn}</div>
-      <div style="border-radius:20px;border:1px solid #F2EEE6;overflow:hidden">${items.map((i) => { const f = resolveFood(i.foodId); if (!f) return ''; const n = plateNutr([i]); return `<div class="row" style="padding:10px 12px;border-bottom:1px solid #F2EEE6">${iconBox(f.icon, 22, 38)}<span style="flex:1;min-width:0"><b style="font-size:14px">${esc(f.name)}</b><span class="small mut" style="display:block">${f.kind === 'sized' ? (i.grams || f.def) + ' g' : (i.qty || 1) + ' ' + esc(f.unit || '')}</span></span><b style="font-size:14px">${fmt(n.k)}</b></div>`; }).join('')}</div>
-      ${pl ? `<div class="field"><label for="pl-name">ตั้งชื่อจาน (ไม่ใส่ก็ได้)</label><input id="pl-name" data-input="sheet.name" value="${esc(s.name ?? pl.name ?? '')}" placeholder="เช่น ข้าวเที่ยงประจำ" style="height:48px;border-radius:14px;border:2px solid #FFD000;padding:0 12px;font-size:16px"></div>` : ''}
-      <button class="btn" data-act="plateLogSheet" data-id="${esc(s.id)}">บันทึกจานนี้</button>
-      ${pl ? '<div class="grid2" style="gap:8px"><button class="btn g" data-act="plateRename">เก็บชื่อ</button><button class="btn danger" data-act="plateHide">เอาออกจากหน้าแรก</button></div>' : ''}`);
   }
   if (s.type === 'group') {
     const fs = db.foods.filter((f) => !f.deleted && f.group === s.g).sort((a, b) => (b.lastUsed || '').localeCompare(a.lastUsed || ''));
@@ -917,17 +928,9 @@ function coachCheckCard() {
     <div class="row" style="gap:8px"><button class="chip" data-act="coachOk" style="flex:1;justify-content:center;height:44px;background:#E7F4EA">ดีขึ้นแล้ว</button><button class="chip" data-act="coachStill" style="flex:1;justify-content:center;height:44px;background:${c.mode === 'hungry' ? '#FFE6D6' : '#FFE8F3'}">${c.mode === 'hungry' ? 'ยังหิวอยู่' : 'ยังอยากอยู่'}</button></div></div>`;
 }
 /* shift-day nudge before the shift starts */
-function coachShiftCard() {
-  const k = todayKey(); const st = shiftType(k); if (!st || !SHIFT_T[st]) return ''; const T = SHIFT_T[st]; const now = new Date(); const h = now.getHours() + now.getMinutes() / 60;
-  if (!(h >= T.from - 3.5 && h < T.from)) return ''; if ((db.coachSeen || {})[k + st]) return '';
+function shiftTip(st) {
   const def = { 'เช้า': 'ก่อนเริ่มเวร กินมื้อเช้าที่มีโปรตีนให้อิ่มถึงเที่ยง แล้วพกฝรั่งหรือนมจืดติดไปด้วย', 'บ่าย': 'ก่อนเริ่มเวร กินมื้อหลักราวบ่ายสามครึ่ง แล้วเก็บงบไว้ 150–200 kcal สำหรับกลางเวร', 'ช/บ': 'วันนี้ยาว 16 ชม. แบ่งกินเป็น 4 ช่วง เช้า เที่ยง ราวห้าโมงเย็น และกลางคืน พกของว่างโปรตีนไปด้วย' }[st];
-  const tip = (COACH && COACH.shiftTips && COACH.shiftTips[st]) || def;
-  return `<div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="row" style="gap:8px"><span class="ic" style="width:22px;height:22px;border-radius:11px;background:#ECE9FC"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4a8 8 0 1 0 5 13A6.5 6.5 0 0 1 15 4z" fill="#B9B1F0" stroke="#1F1F1F" stroke-width="1.5"/></svg></span><span class="small" style="font-weight:700;flex:1;min-width:0">วันนี้มี${T.label} · เริ่ม ${hm(T.from)}</span><button class="link" data-act="coachSeen" data-k="${k + st}" style="width:auto;flex:none;min-height:32px;padding:0 4px">ปิด</button></div>${coachSay('wave', esc(tip), '#ECE9FC')}</div>`;
-}
-/* weekly plan written by Claude on Mondays (noneang_coach table) */
-function coachWeekRow() {
-  if (!COACH || COACH.week !== mondayOf(todayKey())) return '';
-  return `<button data-act="sheet" data-type="coachWeek" class="card" style="border:none;width:calc(100% - 32px);display:flex;align-items:center;gap:12px;text-align:left"><span style="flex:1;min-width:0"><b style="display:block;font-size:15px">งบ kcal แต่ละวันของสัปดาห์นี้</b>${(() => { const k = todayKey(); const g = goalOf(k) - (breakOn(k) ? BREAK_ADD : 0); const pl = planOf(k); return `<span class="small mut" style="display:block;margin-top:2px">${g !== pl ? `วันนี้ปรับเป็น ${fmt(g)} จาก ${fmt(pl)} ตามที่กินจริง` : 'ปรับให้ทุกวันตามที่กินจริง'}</span>`; })()}</span>›</button>`;
+  return (COACH && COACH.shiftTips && COACH.shiftTips[st]) || def;
 }
 function adjNote() {
   const a = weekAdj(); if (!a || !a.past || Math.abs(a.diff) < 30) return '';
@@ -1230,7 +1233,50 @@ function widgetSheet(closeBtn) {
 }
 
 /* ================= v6: plates · builder · groups · overview · period ================= */
-const resolveFood = (id) => foodById(id) || mealFoods().find((m) => m.id === id) || null;
+const resolveFood = (id) => (String(id).startsWith('entry:') ? entryFood(id.slice(6)) : foodById(id) || mealFoods().find((m) => m.id === id) || null);
+/* meals Claude logged have no food record: treat the entry itself as a one-off food so it can go on a plate again */
+function entryFood(id) { const e = db.entries.find((x) => x.id === id); if (!e) return null; const base = { id: 'entry:' + id, raw: true, name: e.name, icon: e.icon || 'main', cat: e.cat, src: e.src }; const pm = priceBase({ ...e, foodId: null }).mult; // price1 = how many priced portions one unit (or 100 g) is
+  const m = String(e.unitLabel || '').match(/^(\d+(?:\.\d+)?)\s*(.*)$/); const unit = m ? m[2] : e.unitLabel; const g = e.grams || (m && unit === 'g' ? Number(m[1]) : null);
+  if (g) return { ...base, kind: 'sized', unit: 'g', def: g, price1: pm / g * 100, per100: { k: e.k / g * 100, p: e.p / g * 100, f: e.f / g * 100 } };
+  const q = entryQty(e); return { ...base, kind: 'item', unit: unit || 'จาน', price1: pm / q, n: { k: e.k / q, p: e.p / q, f: e.f / q } }; }
+/* "5 แท่ง" is stored as qty 1 with the count in its label */
+const entryQty = (e) => { const m = String(e.unitLabel || '').match(/^(\d+(?:\.\d+)?)/); return (m && Number(m[1])) || e.qty || 1; };
+/* "คะน้าต้ม 200 g" = one serving weighs 200 g, so it can be logged by gram. "ไข่ข้น 30 g" is protein, not weight. */
+function gramsPer(f) { if (!f || f.kind === 'sized' || !f.n) return null; const u = String(f.unit || '').match(/^(\d+)\s*(g|กรัม)$/); if (u) return Number(u[1]); if (/P\s*\d/.test(f.name)) return null; const m = f.name.match(/(\d+)\s*g(?![a-z])/); const g = m && Number(m[1]); return g && g >= 20 && Math.abs(f.n.p - g) > g * 0.15 && f.n.k <= g * 9 ? g : null; }
+const partName = (n) => shortName(n).replace(/\s+\d+\s*(g|mL)$/, '');
+const trayG = (t, f) => (f.kind === 'sized' ? t.grams : gramsPer(f) ? Math.round(t.qty * gramsPer(f)) : null);
+const amtText = (t, f) => { const g = trayG(t, f); return g != null ? g + ' g' : r1(t.qty) + ' ' + (f.unit || ''); };
+/* what she has been eating lately, newest and most often first, each with the amount used last time */
+function recentParts(n = 8) {
+  const T = todayKey(); const since = addDays(T, -21); const by = new Map();
+  [...db.entries].filter((e) => e.date >= since && e.k > 0).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).forEach((e) => {
+    const f = e.foodId ? resolveFood(e.foodId) : null; if (f ? f.deleted : e.name.length > 30 || String(e.foodId || '').startsWith('bucket')) return;
+    const key = partName(f ? f.name : e.name); const x = by.get(key) || { s: 0 }; x.s += Math.exp(-daysBetween(e.date, T) / 7); if (f || !x.known) Object.assign(x, { known: !!f, id: f ? f.id : 'entry:' + e.id, qty: f ? e.qty || 1 : entryQty(e), grams: e.grams || null }); by.set(key, x); });
+  return [...by.values()].filter((x) => { const f = resolveFood(x.id); return f && (f.kind === 'sized' || nutr(f)); }).map((x) => { const f = resolveFood(x.id); if (f.kind === 'sized' && !x.grams) x.grams = f.def; return x; }).sort((a, b) => b.s - a.s).slice(0, n);
+}
+function pastMeals(n = 8) {
+  const by = new Map(); const since = addDays(todayKey(), -14); db.entries.filter((e) => e.date >= since).forEach((e) => { const key = e.date + e.slot; const m = by.get(key) || { date: e.date, slot: e.slot, es: [] }; m.es.push(e); by.set(key, m); });
+  const ord = (m) => m.date + SLOTS.findIndex((s) => s.id === m.slot); return [...by.values()].sort((a, b) => ord(b).localeCompare(ord(a))).slice(0, n);
+}
+/* "ข้าว 150 คะน้า 200" → several foods at once. A number belongs to the name before it. */
+const UNIT_RX = /^(g|กรัม|ml|จาน|ชิ้น|อัน|ฟอง|ถ้วย|ลูก|กล่อง|แก้ว|ซอง|ทัพพี|มื้อ|แผ่น|กระป๋อง)$/i;
+const sameName = (f, q) => { const n = (x) => x.toLowerCase().replace(/[\s+]/g, ''); return n(f.name).includes(n(q)) || (f.aliases || []).some((a) => n(a) === n(q)); };
+function bestFood(name, g) {
+  const lately = new Map(recentParts(60).map((x, i) => [x.id, 60 - i])); const c = searchFoods(name).filter((f) => sameName(f, name)).filter((f) => name.includes('+') || !String(f.id).startsWith('meal-')); if (!c.length) return null;
+  const q = name.toLowerCase(); const sc = (f) => (f.name.toLowerCase().startsWith(q) ? 100 : 0) + (lately.get(f.id) || 0) + (g > 10 && (f.kind === 'sized' || gramsPer(f)) ? 80 : 0) + (f._db ? -90 : 0);
+  return c.slice(0, 40).sort((a, b) => sc(b) - sc(a))[0];
+}
+function parseMany(q) {
+  const toks = q.replace(/(\d)([^\d\s.])/g, '$1 $2').replace(/([^\d\s.])(\d)/g, '$1 $2').split(/[\s,]+/).filter(Boolean); const segs = [];
+  toks.forEach((t) => { const last = segs[segs.length - 1];
+    if (/^\d+(\.\d+)?$/.test(t)) { if (last && last.num == null) last.num = Number(t); return; }
+    if (last && last.num != null && UNIT_RX.test(t)) return;
+    if (last && last.num == null && searchFoods(last.name + ' ' + t).some((f) => sameName(f, last.name + ' ' + t))) last.name += ' ' + t; else segs.push({ name: t, num: null }); });
+  return segs.map((s) => { const f = bestFood(s.name, s.num || 0); if (!f) return { ...s, f: null }; const t = { foodId: f.id, qty: 1, grams: f.kind === 'sized' ? f.def : null }; const gp = gramsPer(f); let miss = false;
+    if (s.num) { if (f.kind === 'sized') t.grams = Math.min(3000, s.num <= 10 ? f.def * s.num : s.num); else if (s.num <= 10) t.qty = s.num; else if (gp) t.qty = s.num / gp; else miss = true; }
+    return { ...s, f, t, miss }; });
+}
+function ensureFood(f) { if (f._db && !foodById(f.id)) { const d = FOOD_DB.find((x) => x.id === f.id); db.foods.push({ ...JSON.parse(JSON.stringify(d)), addon: false, userId: db.userId }); save(); } }
 const PLATE_POS = { 1: [[50, 50, 32]], 2: [[33, 50, 24], [67, 50, 24]], 3: [[50, 31, 21], [31, 65, 21], [69, 65, 21]], 4: [[32, 32, 19], [68, 32, 19], [32, 68, 19], [68, 68, 19]] };
 function plateSvg(icons, px = 62) {
   const n = Math.min(4, icons.length); const pos = PLATE_POS[n] || PLATE_POS[1];
@@ -1240,47 +1286,19 @@ function plateSvg(icons, px = 62) {
 const plateKey = (items) => items.map((i) => i.foodId + 'x' + (i.grams || i.qty)).sort().join('|');
 function plateNutr(items) { return items.reduce((a, i) => { const f = resolveFood(i.foodId); const n = f ? (f.kind === 'sized' ? nutr(f, { grams: i.grams }) : nutr(f, { qty: i.qty })) : null; return n ? { k: a.k + n.k, p: a.p + n.p, f: a.f + n.f } : a; }, { k: 0, p: 0, f: 0 }); }
 function savePlate(items, slot) {
-  if (!items.length) return; db.plates = db.plates || []; const key = plateKey(items);
+  if (!items.length || items.some((i) => String(i.foodId).startsWith('entry:'))) return; db.plates = db.plates || []; const key = plateKey(items);
   let pl = db.plates.find((x) => x.key === key);
   if (!pl) { pl = { id: uid(), userId: db.userId, key, items: items.map((i) => ({ foodId: i.foodId, qty: i.qty, grams: i.grams || null })), uses: 0, slots: {}, createdAt: new Date().toISOString(), schemaVersion: 1 }; db.plates.push(pl); }
   pl.uses++; pl.slots[slot] = (pl.slots[slot] || 0) + 1; pl.lastUsed = new Date().toISOString();
 }
-function homePlates(slot) {
-  const out = mealFoods().map((m) => ({ meal: m }));
-  const ok = (db.plates || []).filter((p) => !p.hidden && p.items.every((i) => resolveFood(i.foodId)) && !(p.items.length === 1 && out.some((o) => o.meal.id === p.items[0].foodId && (p.items[0].qty || 1) === 1)));
-  ok.sort((a, b) => ((b.slots[slot] || 0) * 3 + b.uses) - ((a.slots[slot] || 0) * 3 + a.uses) || (b.lastUsed || '').localeCompare(a.lastUsed || ''));
-  return out.concat(ok.slice(0, 6).map((p) => ({ plate: p })));
-}
 const shortName = (n) => n.replace(/\s*\(.*?\)\s*/g, ' ').trim();
-function plateName(pl, items) {
-  if (pl && pl.name) return pl.name;
-  const fs = items.map((i) => ({ f: resolveFood(i.foodId), n: plateNutr([i]) })).filter((x) => x.f).sort((a, b) => b.n.k - a.n.k);
-  const ns = fs.map((x) => shortName(x.f.name));
-  return ns.length <= 2 ? ns.join(' + ') : ns.slice(0, 2).join(' + ') + ' +' + (ns.length - 2);
-}
-function plateCard(o) {
-  const items = o.plate ? o.plate.items : [{ foodId: o.meal.id, qty: 1 }];
-  const foods = items.map((i) => resolveFood(i.foodId)); const n = plateNutr(items);
-  const name = plateName(o.plate, items);
-  const id = o.plate ? o.plate.id : 'meal:' + o.meal.id;
-  return `<button data-act="plateLog" data-id="${esc(id)}" data-press="plateMenu" aria-label="บันทึก ${esc(name)} · กดค้างเพื่อดูทั้งหมด" style="-webkit-touch-callout:none;user-select:none;border:none;border-radius:24px;background:#fff;box-shadow:0 6px 18px rgba(31,31,31,.07);padding:12px 6px 10px;display:flex;flex-direction:column;align-items:center;gap:4px;position:relative;min-width:0">
-    <span style="width:74px;height:74px;border-radius:37px;background:#FFF8D6;display:flex;align-items:center;justify-content:center">${plateSvg(foods.map((f) => f.icon))}</span>
-    <span style="font-size:12.5px;font-weight:700;margin-top:4px;max-width:100%;line-height:1.25;min-height:2.5em;text-align:center;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding:0 4px">${esc(name)}</span>
-    <span class="small mut" style="font-size:11px;white-space:nowrap">${fmt(n.k)} kcal</span>
-    <span class="ic" style="position:absolute;top:8px;right:8px;width:24px;height:24px;border-radius:12px;background:var(--y);font-size:15px;font-weight:700">+</span></button>`;
-}
 function logItems(items, slot, date) {
   const miss = items.map((i) => resolveFood(i.foodId)).find((f) => f && f.kind !== 'sized' && !nutr(f)); if (miss) { openSheet({ type: 'label', foodId: miss.id }); return null; }
-  const out = []; for (const i of items) { const f = resolveFood(i.foodId); if (!f) continue; const e = addEntry(f, { qty: i.qty, grams: i.grams || undefined, slot, date }); if (e) out.push(e); else return null; }
+  const out = []; for (const i of items) { const f = resolveFood(i.foodId); if (!f) continue; const e = addEntry(f, { qty: Math.round(i.qty * 1000) / 1000, grams: i.grams || undefined, slot, date, label: f.kind !== 'sized' ? (gramsPer(f) ? amtText(i, f) : r1(i.qty) + ' ' + (f.unit || 'หน่วย')) : undefined }); if (e) out.push(e); else return null; }
   return out;
 }
 
 /* ---- builder ---- */
-function freqFoods(n = 8) {
-  const own = db.foods.filter((f) => !f.deleted && nutr(f)).sort((a, b) => (b.uses || 0) - (a.uses || 0) || (b.lastUsed || '').localeCompare(a.lastUsed || ''));
-  const list = [...own.slice(0, n)]; for (const m of mealFoods()) { if (list.length >= n) break; list.push(m); }
-  return list.slice(0, n);
-}
 function trayAdd(id) { const f = resolveFood(id); if (!f) return; if (!nutr(f) && f.kind !== 'sized') { openSheet({ type: 'label', foodId: f.id, thenTray: true }); return; } S.tray = S.tray || []; const t = S.tray.find((x) => x.foodId === id); if (t) { if (f.kind === 'sized') t.grams += f.def; else t.qty++; } else S.tray.push({ foodId: id, qty: 1, grams: f.kind === 'sized' ? f.def : null }); }
 function searchGrouped(q) {
   const found = searchFoods(q); const groups = {}; const singles = [];
@@ -1292,9 +1310,15 @@ function searchGrouped(q) {
 }
 function builderResults() {
   const q = (S.bq || '').trim(); const tray = S.tray || [];
-  const tile = (f) => { const on = tray.some((t) => t.foodId === f.id); const n = nutr(f, f.kind === 'sized' ? { grams: f.def } : {});
-    return `<button data-act="trayAdd" data-id="${esc(f.id)}" style="border:none;border-radius:20px;background:${on ? '#FFF8D6;box-shadow:0 0 0 2.5px #FFD000' : '#fff;box-shadow:0 4px 12px rgba(31,31,31,.07)'};padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;position:relative;min-width:0">${iconBox(f.icon, 24, 42, 21)}<span style="font-size:12px;font-weight:700;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 3px">${esc(f.name)}</span><span style="font-size:10px;color:var(--mut)">${n ? fmt(n.k) : '?'}</span>${on ? '<span class="ic" style="position:absolute;top:4px;right:4px;width:20px;height:20px;border-radius:10px;background:var(--y);font-size:11px;font-weight:700">✓</span>' : ''}</button>`; };
-  if (!q) return `<span class="small" style="font-weight:700;color:var(--mut)">ชิ้นที่ใช้บ่อย · แตะใส่จาน</span><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">${freqFoods(8).map(tile).join('')}</div>`;
+  if (!q) {
+    const rp = recentParts(8).map((x) => { const f = resolveFood(x.id); const on = tray.some((t) => t.foodId === x.id);
+      return `<button data-act="partAdd" data-id="${esc(x.id)}" aria-label="ใส่ ${esc(f.name)}" style="border:none;background:none;padding:0;min-width:0;display:flex;flex-direction:column;align-items:center"><span style="position:relative">${iconBox(f.icon, 32, 60).replace(/background:[^;"]+/, 'background:' + (on ? '#FFF3B0;box-shadow:0 0 0 2px #FFD000' : '#FFF8D6'))}<span class="ic" style="position:absolute;right:-4px;bottom:-2px;width:22px;height:22px;border-radius:13px;background:#FFD000;border:2px solid #fff;box-sizing:content-box">${on ? CHECK14 : PLUS(11)}</span></span><span style="font-size:13px;font-weight:600;margin-top:6px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(partName(f.name))}</span><span class="mut" style="font-size:12px">${amtText(x, f)}</span></button>`; }).join('');
+    const link = (act, extra, ic, t) => `<button data-act="${act}" ${extra} style="border:none;border-top:1px solid #F0EDE5;background:none;width:100%;min-height:58px;padding:0;display:flex;align-items:center;gap:12px;text-align:left;font-size:15px;font-weight:600">${ic}<span style="flex:1">${t}</span>${chev('r', 16)}</button>`;
+    const isT = !S.bdate || S.bdate === todayKey(); const rem = goalOf(todayKey()) - totals(todayKey()).k;
+    return `${rp ? `<span class="mut" style="font-size:14px">ของที่กินช่วงนี้</span><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 6px;padding:4px 0 10px">${rp}</div>` : ''}<div>${link('sheet', 'data-type="pastMeals"', iconBox('main', 20, 38), 'เอามื้อก่อนมาปรับ')}${isT && rem >= 80 ? link('sheet', 'data-type="ideas"', iconBox('fish', 20, 38), 'เหลือ ' + fmt(rem) + ' กินอะไรได้บ้าง') : ''}${isT ? link('askOpen', '', `<span class="ic" style="width:38px;height:38px;border-radius:19px;background:#FBEAE2">${ASK_IC}</span>`, 'ถาม Claude') : ''}</div>`;
+  }
+  const many = parseMany(q); const hits = many.filter((m) => m.f);
+  if (hits.length && (many.length > 1 || (many[0].num && !searchFoods(q).length))) return `<div>${many.map((m, i) => `<div class="row" style="gap:12px;padding:9px 0;${i ? 'border-top:1px solid #F0EDE5' : ''}">${m.f ? iconBox(m.f.icon, 21, 38) : '<span class="ic" style="width:38px;height:38px;border-radius:19px;background:#F6F5F1">?</span>'}<span style="flex:1;min-width:0"><b style="font-size:15px;display:block">${esc(m.f ? m.f.name : m.name)}</b><span class="mut" style="font-size:13px">${!m.f ? 'ไม่เจอ ค้นทีละอย่างเพื่อสร้างใหม่' : m.miss ? 'ชิ้นนี้ไม่มีน้ำหนัก ใส่เป็น 1 ' + esc(m.f.unit || 'หน่วย') : amtText(m.t, m.f)}</span></span>${m.f ? `<b style="font-size:15px">${fmt(m.f.kind === 'sized' ? nutr(m.f, { grams: m.t.grams }).k : nutr(m.f) ? nutr(m.f, { qty: m.t.qty }).k : 0)}</b>` : ''}</div>`).join('')}</div><button class="btn" data-act="manyAdd" style="height:52px">ใส่จาน ${hits.length} อย่าง</button>`;
   const { groups, singles } = searchGrouped(q);
   const row = (f) => { const n = nutr(f, f.kind === 'sized' ? { grams: f.def } : {}); return `<button data-act="${f._db ? 'dbTray' : 'trayAdd'}" data-id="${esc(f.id)}" style="border:none;background:#fff;width:100%;display:flex;align-items:center;gap:12px;padding:10px 12px;border-bottom:1px solid #F2EEE6;text-align:left">${iconBox(f.icon, 26, 44, 22)}<span style="flex:1;min-width:0"><b style="display:block;font-size:15px">${esc(f.name)}</b><span class="small mut">${n ? fmt(n.k) + ' kcal · ' + (f.kind === 'sized' ? f.def + ' g' : '1 ' + esc(f.unit || '')) : 'ยังไม่มีค่าฉลาก'}${f._db || f.src === 'est' ? ' · ประมาณ' : ''}</span></span><span class="ic" style="width:36px;height:36px;border-radius:18px;background:var(--y);font-size:18px;font-weight:700">+</span></button>`; };
   const grow = (g) => `<button data-act="groupOpen" data-g="${esc(g.group)}" style="border:none;background:#fff;width:100%;display:flex;align-items:center;gap:12px;padding:10px 12px;border-bottom:1px solid #F2EEE6;text-align:left">${iconBox(g.foods[0].icon, 26, 44, 22)}<span style="flex:1"><b style="display:block;font-size:15px">${esc(g.group)}</b><span class="small mut">เลือกยี่ห้อ/แบบ</span></span><span class="badge" style="background:var(--yl);font-size:12px">${g.foods.length} แบบ ›</span></button>`;
@@ -1305,16 +1329,19 @@ function builderResults() {
 }
 function vBuild() {
   const tray = S.tray || []; const slot = S.bslot || slotNow(); const n = plateNutr(tray); const tc = costSum(tray.map((t) => ({ foodId: t.foodId, qty: t.qty, grams: t.grams, name: (resolveFood(t.foodId) || {}).name }))); const left = goalOf(S.bdate || todayKey()) - totals(S.bdate || todayKey()).k - n.k;
-  const chips = tray.map((t, i) => { const f = resolveFood(t.foodId); return `<span style="display:inline-flex;align-items:center;gap:4px;background:#fff;border-radius:18px;padding:3px 4px 3px 3px">${iconBox(f.icon, 16, 28, 14)}<span style="font-size:13px;font-weight:700;max-width:96px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(f.name)}</span><button data-act="trayQ" data-i="${i}" data-d="-1" aria-label="ลด" style="border:none;width:22px;height:22px;border-radius:11px;background:var(--g);font-weight:700">−</button>${f.kind === 'sized' ? `<input inputmode="numeric" data-change="trayG" data-i="${i}" value="${t.grams}" aria-label="กรัม ${esc(f.name)}" onfocus="this.select()" style="width:38px;height:22px;border:none;border-radius:8px;background:var(--g);font:inherit;font-size:12px;font-weight:700;text-align:center;padding:0"><b style="font-size:12px">g</b>` : `<b style="font-size:12px;min-width:18px;text-align:center">${t.qty}</b>`}<button data-act="trayQ" data-i="${i}" data-d="1" aria-label="เพิ่ม" style="border:none;width:22px;height:22px;border-radius:11px;background:var(--y);font-weight:700">+</button></span>`; }).join('');
-  const slots = SLOTS.map((s) => `<button data-act="bslot" data-v="${s.id}" style="border:none;padding:5px 9px;border-radius:14px;font-size:12px;font-weight:700;${s.id === slot ? 'background:var(--y)' : 'background:var(--g);color:var(--mut)'}">${s.name}</button>`).join('');
-  return topBar('ประกอบจาน', S.bdate && S.bdate !== todayKey() ? 'บันทึกลง ' + thDate(S.bdate) : 'แตะของที่กิน แล้วกดบันทึกครั้งเดียว', S.bback || 'today') +
-    `<div style="margin:0 16px;display:flex;gap:4px;flex-wrap:wrap">${slots}</div>
-    <div style="margin:10px 16px 0;border-radius:22px;background:var(--yll);padding:10px;display:flex;align-items:center;gap:10px;min-height:56px">${tray.length ? plateSvg(tray.map((t) => resolveFood(t.foodId).icon), 52) : `<span style="opacity:.45">${plateSvg([], 52)}</span>`}<div style="flex:1;display:flex;flex-wrap:wrap;gap:6px">${chips || '<span class="small mut">จานยังว่าง · แตะของด้านล่างเพื่อใส่</span>'}</div></div>
-    <div style="margin:10px 16px 0;position:relative"><label class="sr" for="bq">ค้นหาอาหาร</label><input id="bq" class="search" style="height:50px" placeholder="พิมพ์ค้นหา เช่น ไรซ์, นม, กะเพรา" value="${esc(S.bq || '')}" autocomplete="off" data-input="bq"></div>
-    <div id="bres" style="margin:12px 16px 0;display:flex;flex-direction:column;gap:8px;padding-bottom:110px">${builderResults()}</div>
+  const rows = tray.map((t, i) => { const f = resolveFood(t.foodId); const g = trayG(t, f); const kc = plateNutr([t]).k;
+    const step = (d, l) => `<button data-act="trayQ" data-i="${i}" data-d="${d}" aria-label="${l} ${esc(f.name)}" style="border:none;background:none;width:40px;height:44px;font-size:21px;font-weight:600;padding:0">${d < 0 ? '−' : '+'}</button>`;
+    return `<div class="row" style="gap:10px;padding:8px 0;${i ? 'border-top:1px solid #F0EDE5' : ''}">${iconBox(f.icon, 21, 38)}<span style="flex:1;min-width:0"><span style="font-size:15px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(g != null ? partName(f.name) : f.name)}</span><span class="mut" style="font-size:13px">${fmt(kc)} kcal</span></span>
+      <span style="display:flex;align-items:center;background:#F6F5F1;border-radius:22px;flex-shrink:0">${step(-1, 'ลด')}${g != null ? `<label style="display:flex;align-items:center;justify-content:center;background:#fff;border-radius:11px;height:32px;padding:0 7px;font-size:15px;font-weight:700"><input inputmode="numeric" data-change="trayG" data-i="${i}" value="${g}" aria-label="กรัม ${esc(f.name)}" onfocus="this.select()" style="width:34px;border:none;background:none;font:inherit;font-size:16px;text-align:right;padding:0;outline:none">&nbsp;g</label>` : `<b style="font-size:15px;min-width:52px;text-align:center;white-space:nowrap">${r1(t.qty)} ${esc((f.unit || '').slice(0, 6))}</b>`}${step(1, 'เพิ่ม')}</span></div>`; }).join('');
+  const slots = SLOTS.map((s) => { const on = s.id === slot; return `<button role="radio" aria-checked="${on}" data-act="bslot" data-v="${s.id}" style="border:none;height:38px;border-radius:19px;font-size:13px;white-space:nowrap;padding:0;font-weight:${on ? 700 : 500};${on ? 'background:var(--y)' : 'background:none;color:var(--mut)'}">${s.name}</button>`; }).join('');
+  return topBar('จดมื้อ' + slotName(slot), S.bdate && S.bdate !== todayKey() ? 'บันทึกลง ' + thDate(S.bdate) : '', S.bback || 'today') +
+    `<div role="radiogroup" aria-label="เลือกมื้อ" style="margin:14px 16px 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;background:#F6F5F1;border-radius:22px;padding:3px">${slots}</div>
+    ${tray.length ? `<div style="margin:12px 20px 0">${rows}</div>` : ''}
+    <div style="margin:14px 16px 0;position:relative"><span style="position:absolute;left:17px;top:16px;display:flex;pointer-events:none"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#1F1F1F" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg></span><label class="sr" for="bq">พิมพ์อาหาร</label><input id="bq" class="search" style="height:52px;box-shadow:none;background:#F6F5F1;font-size:16px;padding-left:46px" placeholder="พิมพ์ เช่น ข้าว 150 คะน้า 200" value="${esc(S.bq || '')}" autocomplete="off" data-input="bq"></div>
+    <div id="bres" style="margin:16px 20px 0;display:flex;flex-direction:column;gap:8px;padding-bottom:110px">${builderResults()}</div>
     <div style="position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:#fff;border-radius:28px 28px 0 0;padding:12px 16px calc(18px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px;box-shadow:0 -6px 20px rgba(31,31,31,.08);z-index:20">
       <span style="flex:1;min-width:0"><b style="font-size:18px;display:block">${fmt(n.k)} kcal${tc ? ' · ' + baht(tc) : ''}</b><span class="small mut">${!tray.length ? 'แตะของที่กินเพื่อใส่จาน' : left >= 0 ? 'กินจานนี้แล้ว วันนี้ยังกินได้อีก ' + fmt(left) + ' kcal' : 'กินจานนี้แล้ว จะเกินเป้าวันนี้ ' + fmt(-left) + ' kcal'}</span></span>
-      <button class="btn" style="width:auto;padding:0 28px" data-act="traySave" ${tray.length ? '' : 'disabled style="opacity:.4;width:auto;padding:0 28px"'}>บันทึก</button></div>`;
+      <button class="btn" style="width:auto;padding:0 28px${tray.length ? '' : ';opacity:.4'}" data-act="traySave" ${tray.length ? '' : 'disabled'}>บันทึก</button></div>`;
 }
 function refreshBuild() { const r = document.getElementById('bres'); if (r) r.innerHTML = builderResults(); }
 
@@ -1392,23 +1419,6 @@ function vMonth() {
     ${periodCard()}` + nav();
 }
 
-function slotPicker(cur) {
-  const now = slotNow(); const short = { night: 'ดึก' };
-  return `<div role="radiogroup" aria-label="บันทึกลงมื้อ" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;background:var(--g);border-radius:20px;padding:3px">${SLOTS.map((x) => { const on = x.id === cur;
-    return `<button role="radio" aria-checked="${on}" data-act="homeSlotPick" data-v="${x.id}" style="border:none;height:36px;border-radius:17px;${on ? 'background:#FFD000;box-shadow:0 2px 6px rgba(160,120,0,.25);' : 'background:none;'}display:flex;align-items:center;justify-content:center;gap:3px;position:relative;min-width:0;padding:0 2px">${slotSvg(x.id, 16)}<span style="font-size:12px;font-weight:${on ? 700 : 600};color:${on ? 'var(--ink)' : '#5E5E5E'};white-space:nowrap">${short[x.id] || x.name}</span>${x.id === now && !on ? '<span style="position:absolute;top:3px;right:6px;width:6px;height:6px;border-radius:3px;background:#FFB800"></span>' : ''}</button>`; }).join('')}</div>`;
-}
-function todayBody() {
-  const k = todayKey(); const slot = S.homeSlot || slotNow(); const sname = SLOTS.find((s) => s.id === slot).name; const y = addDays(k, -1);
-  const watchMiss = false;
-  const wcard = watchMiss ? `<div class="card row" style="margin-top:10px;background:var(--lav);box-shadow:none;gap:10px;padding:10px 12px"><span class="ic" style="width:34px;height:34px;border-radius:17px;background:#fff">${svgI('watch', 20)}</span><button data-act="watchOpen" data-date="${y}" style="flex:1;border:none;background:none;text-align:left;padding:0"><b style="font-size:13px;display:block">เมื่อวานยังไม่ได้กรอก Watch</b><span class="small mut" style="font-size:11px">แตะเพื่อกรอก · เพิ่มโควต้าให้เมื่อวาน</span></button><button data-act="hideWatch" aria-label="ซ่อน" style="border:none;background:none;padding:6px">${xIcon}</button></div>` : '';
-  const t = totals(k); const cnt = entriesOn(k).length;
-  return wcard + `<div style="margin:12px 16px 0">${slotPicker(slot)}</div>
-    ${(() => { const hp = homePlates(slot); return `<div class="hscroll" style="margin:10px 0 0;padding:0 16px 4px;display:grid;grid-auto-flow:column;grid-auto-columns:${hp.length > 3 ? 'calc((100% - 52px) / 3.25)' : 'calc((100% - 52px) / 3)'};gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-left:16px">${hp.map(plateCard).join('')}</div>`; })()}
-    <button data-act="openBuild" style="margin:12px 16px 0;width:calc(100% - 32px);height:54px;border:none;border-radius:27px;background:#fff;box-shadow:0 6px 18px rgba(31,31,31,.08);display:flex;align-items:center;gap:10px;padding:0 8px 0 18px;color:#8A8A8A;font-size:15px;text-align:left"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F1F1F" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><span style="flex:1">ไม่ใช่จานพวกนี้? ค้นหา / ประกอบจาน</span><span class="ic" style="width:40px;height:40px;border-radius:20px;background:var(--y);font-size:22px;font-weight:700;color:var(--ink)">+</span></button>
-    <div class="row" style="margin:10px 16px 0;gap:8px"><button data-act="openLog" data-date="${k}" style="flex:1;min-width:0;border:none;background:var(--g);border-radius:22px;min-height:48px;padding:0 14px;display:flex;align-items:center;gap:8px;text-align:left"><span style="flex:1;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${cnt ? 'กินแล้ว ' + cnt + ' ครั้ง · ' + fmt(t.k) : 'ยังไม่ได้บันทึกวันนี้'}</span>${chev('r', 16)}</button>
-      <button data-act="askOpen" style="flex-shrink:0;border:none;background:#FBEAE2;border-radius:22px;min-height:48px;padding:0 14px 0 8px;display:flex;align-items:center;gap:6px;box-shadow:0 3px 0 #F0C6B4"><span class="ic" style="width:32px;height:32px;border-radius:16px;background:#fff">${ASK_IC}</span><b style="font-size:14px;color:#A8502F">ถาม Claude</b></button></div>` + skinRow() + finishDayCard();
-}
-
 /* ---- skin log (acne): date + where + how many, synced in hist.skin for the weekly summary ---- */
 const SKIN_AREA = { fh: 'หน้าผาก', ck: 'แก้ม', jw: 'คาง/กราม', ot: 'ที่อื่น' };
 const SKIN_N = { 1: '1 เม็ด', 2: '2-3 เม็ด', 4: 'เยอะ' };
@@ -1477,10 +1487,10 @@ function exWeek(mon) {
 function exRow() {
   const t = todayKey(); const on = exOn(t); const has = (ty) => on.some((w) => w.type === ty); const wm = on.filter((w) => w.type === 'walk').reduce((a, w) => a + (w.min || 0), 0);
   const otherN = on.filter((w) => w.type !== 'weight' && w.type !== 'walk').length;
-  const btn = (act, ty, label, done) => `<button data-act="${act}" style="flex:1;height:40px;border-radius:20px;${done ? 'border:none;background:#FFE6D6' : 'border:1.5px solid #E8E2D0;background:#fff'};display:flex;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:700;min-width:0;white-space:nowrap;padding:0 6px">${iconBox(exIcon(ty), 17, 26)}${label}${done ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1F1F1F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>' : ''}</button>`;
-  return `<div class="row" style="gap:8px;margin-top:12px;border-top:1px solid #F2EEE6;padding-top:12px"><span style="font-size:13px;font-weight:700;white-space:nowrap;min-width:62px">วันนี้ขยับ</span>
+  const btn = (act, ty, label, done) => `<button data-act="${act}" style="flex:1;height:48px;border-radius:24px;${done ? 'border:none;background:#FFE6D6' : 'border:1.5px solid #E8E2D0;background:#fff'};display:flex;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:700;min-width:0;white-space:nowrap;padding:0 6px">${iconBox(exIcon(ty), 17, 26)}${label}${done ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1F1F1F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>' : ''}</button>`;
+  return `<div class="row" style="gap:8px">
     ${btn('exWeight', 'weight', 'เวท', has('weight'))}${btn('exWalk', 'walk', wm ? 'เดิน ' + wm + "'" : 'เดินลู่', wm > 0)}
-    <button data-act="exOther" aria-label="ออกกำลังอย่างอื่น" style="width:40px;height:40px;border-radius:20px;border:none;background:${otherN ? '#E7F4EA' : 'var(--g)'};display:flex;align-items:center;justify-content:center;flex-shrink:0">${otherN ? svgI('spa', 20) : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1F1F1F" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'}</button></div>`;
+    <button data-act="exOther" aria-label="ออกกำลังอย่างอื่น" style="width:48px;height:48px;border-radius:24px;border:none;background:${otherN ? '#E7F4EA' : 'var(--g)'};display:flex;align-items:center;justify-content:center;flex-shrink:0">${otherN ? svgI('spa', 20) : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1F1F1F" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'}</button></div>`;
 }
 function exDots(n, t) { return [...Array(Math.max(t, n))].map((_, i) => `<span style="width:22px;height:22px;border-radius:11px;${i < n ? 'background:#FF9C85' : 'background:#fff;border:2px dashed #F5C2B3;box-sizing:border-box'};display:flex;align-items:center;justify-content:center">${i < n ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>' : ''}</span>`).join(''); }
 function exProgress(w) {
@@ -1741,6 +1751,7 @@ function render() {
   if (!db) html = vOnboard();
   else html = ({ today: vToday, suggest: vSuggest, pick: vPick, other: vOther, addfood: vAddFood, log: vLog, week: vWeek, weighin: vWeighIn, me: vMe, stickers: vStickers, reward: vReward, recap: vRecap, browse: vBrowse, build: vBuild }[S.view] || vToday)();
   app.innerHTML = html; renderLayer(); renderToast();
+  const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = ['today', 'build', 'log'].includes(S.view) && db ? '#FFFFFF' : '#FFD000';
   if (S.view === 'today' || !S.view) setTimeout(sleepNag, 900);
 }
 function renderLayer() { const t = layer.querySelector('.toast'); layer.innerHTML = sheetHtml(); if (t) layer.appendChild(t); renderToast(); }
@@ -1821,19 +1832,19 @@ const A = {
   protKg: (el) => { db.profile.protPerKg = Number(el.dataset.v); save(); renderLayer(); render(); },
   watchPct: (el) => { db.profile.watchPct = Number(el.dataset.v); save(); renderLayer(); render(); },
   openLog: (el) => { S.logDate = el.dataset.date; go('log'); },
-  homeSlot: () => openSheet({ type: 'homeSlot' }),
-  homeSlotPick: (el) => { S.homeSlot = el.dataset.v === slotNow() ? null : el.dataset.v; if (S.sheet) closeSheet(); render(); },
-  openBuild: () => { S.tray = []; S.bq = ''; S.bslot = S.homeSlot || slotNow(); S.bdate = null; S.bback = 'today'; go('build'); },
-  plateLog: (el) => { const id = el.dataset.id; const slot = slotNow(); let items;
-    if (id.startsWith('meal:')) items = [{ foodId: id.slice(5), qty: 1 }]; else { const p = (db.plates || []).find((x) => x.id === id); if (!p) return; items = p.items; }
-    const slotSel = S.homeSlot || slot; S.homeSlot = null;
-    const out = logItems(items, slotSel, todayKey()); if (!out) return; savePlate(items, slotSel); save(); afterLog(out); },
+  homeSlotPick: (el) => { setHomeSlot(el.dataset.v); render(); },
+  costumePick: (el) => { db.costume = el.dataset.v; save(); closeSheet(); render(); },
+  mealFold: (el) => { const id = el.dataset.k; S.mopen = { ...S.mopen, [id]: !(S.mopen || {})[id] }; render(); },
+  openBuild: () => { S.tray = []; S.bq = ''; S.bslot = homeSlot(); S.bdate = null; S.bback = 'today'; go('build'); },
+  partAdd: (el) => { const id = el.dataset.id; const x = recentParts(8).find((p) => p.id === id); S.tray = S.tray || []; const i = S.tray.findIndex((t) => t.foodId === id); if (i >= 0) S.tray.splice(i, 1); else if (x) S.tray.push({ foodId: id, qty: x.qty, grams: x.grams }); render(); },
+  manyAdd: () => { const hit = parseMany(S.bq || '').filter((m) => m.f); hit.forEach((m) => ensureFood(m.f)); S.tray = [...(S.tray || []), ...hit.filter((m) => m.f.kind === 'sized' || nutr(m.f)).map((m) => m.t)]; S.bq = ''; render(); },
+  pastPick: (el) => { const m = pastMeals().find((x) => x.date === el.dataset.d && x.slot === el.dataset.slot); if (!m) return; S.tray = m.es.map((e) => { const f = e.foodId ? resolveFood(e.foodId) : null; const same = f && (f.kind === 'sized' ? e.grams : nutr(f)); const id = same ? f.id : 'entry:' + e.id; const x = resolveFood(id); return { foodId: id, qty: x.kind === 'sized' ? 1 : same ? e.qty || 1 : entryQty(e), grams: x.kind === 'sized' ? e.grams || x.def : null }; }); closeSheet(); render(); },
   trayAdd: (el) => { trayAdd(el.dataset.id); render(); const i = document.getElementById('bq'); },
   dbTray: (el) => { let f = foodById(el.dataset.id); if (!f) { const d = FOOD_DB.find((x) => x.id === el.dataset.id); f = { ...JSON.parse(JSON.stringify(d)), addon: false, userId: db.userId }; db.foods.push(f); save(); } trayAdd(f.id); S.bq = ''; render(); },
   trayQ: (el) => { const t = S.tray[Number(el.dataset.i)]; const f = resolveFood(t.foodId); const d = Number(el.dataset.d);
-    if (f.kind === 'sized') { const st = (f.def || 100) >= 150 ? 50 : Math.max(10, Math.round((f.def || 100) / 40) * 10); t.grams = Math.max(0, Math.round((t.grams + d * st) / st) * st); if (!t.grams) S.tray.splice(Number(el.dataset.i), 1); } else { t.qty += d; if (t.qty <= 0) S.tray.splice(Number(el.dataset.i), 1); } render(); },
+    if (f.kind === 'sized') { const st = (f.def || 100) >= 150 ? 50 : Math.max(10, Math.round((f.def || 100) / 40) * 10); t.grams = Math.max(0, Math.round((t.grams + d * st) / st) * st); if (!t.grams) S.tray.splice(Number(el.dataset.i), 1); } else if (gramsPer(f)) { const gp = gramsPer(f); t.qty = Math.max(0, Math.round((t.qty * gp + d * 25) / 25) * 25) / gp; if (!t.qty) S.tray.splice(Number(el.dataset.i), 1); } else { t.qty += d; if (t.qty <= 0) S.tray.splice(Number(el.dataset.i), 1); } render(); },
   traySave: () => { const tray = S.tray || []; if (!tray.length) return; const slot = S.bslot || slotNow(); const date = S.bdate || todayKey();
-    const out = logItems(tray, slot, date); if (!out) return; savePlate(tray, slot); save(); S.tray = []; S.ctx = S.bback === 'log' ? { date, slot, ret: 'log' } : null; afterLog(out); },
+    const out = logItems(tray, slot, date); if (!out) return; savePlate(tray, slot); save(); S.tray = []; if (date === todayKey()) setHomeSlot(slot); S.ctx = S.bback === 'log' ? { date, slot, ret: 'log' } : null; afterLog(out); },
   bslot: (el) => { S.bslot = el.dataset.v; render(); },
   buildCreate: () => { A.addFood({ dataset: { name: (S.bq || '').trim() } }); S.af.back = 'build'; render(); },
   buildComp: () => { S.q = S.bq; S.comp = null; S.ctx = { date: S.bdate || todayKey(), slot: S.bslot || slotNow(), ret: S.bback === 'log' ? 'log' : 'today' }; go('other', { q: S.bq }); },
@@ -1884,10 +1895,6 @@ const A = {
   flatGoalSet: (el) => { db.profile.flatGoal = Number(el.dataset.v); save(); render(); toast('เป้าใหม่ ' + fmt(goalOf()) + ' kcal'); },
   flatGoal: (el) => { db.profile.flatGoal = Number(el.dataset.v); save(); render(); },
   exGoal: (el) => { db.exGoal[el.dataset.k] = Number(el.dataset.v); save(); render(); },
-  plateMenu: (el) => openSheet({ type: 'plate', id: el.dataset.id }),
-  plateLogSheet: (el) => { closeSheet(); A.plateLog(el); },
-  plateRename: () => { const s = S.sheet; const pl = db.plates.find((x) => x.id === s.id); if (pl) { pl.name = (s.name ?? pl.name ?? '').trim() || undefined; save(); } closeSheet(); render(); },
-  plateHide: () => { const pl = db.plates.find((x) => x.id === S.sheet.id); if (pl) { pl.hidden = true; save(); } closeSheet(); render(); toast('เอาออกแล้ว'); },
   ovMode: (el) => { S.ovMode = el.dataset.v; render(); },
   monOff: (el) => { S.monOff = Math.min(0, (S.monOff || 0) + Number(el.dataset.d)); render(); },
   dayPeriod: (el) => openSheet({ type: 'periodDay', date: el.dataset.d }),
@@ -1926,7 +1933,7 @@ const A = {
   dexStep: (el) => { const k = S.logDate || addDays(todayKey(), -1); const list = dexList(k, el.dataset.k); const w = list[list.length - 1]; if (!w) return; w.min = Math.min(300, Math.max(5, (w.min || 0) + Number(el.dataset.v))); if (w.type === 'walk') db.exPrefs.walkMin = w.min; save(); render(); },
   dexDel: (el) => { const k = S.logDate || addDays(todayKey(), -1); const ids = dexList(k, el.dataset.k).map((w) => w.id); db.workouts = db.workouts.filter((w) => !ids.includes(w.id)); save(); S.dex = null; render(); toast('ลบแล้ว'); },
   logDay: (el) => { S.logDate = addDays(S.logDate || todayKey(), Number(el.dataset.d)); render(); },
-  logAdd: (el) => { S.tray = []; S.bq = ''; S.bslot = el.dataset.slot; S.bdate = S.logDate || todayKey(); S.bback = 'log'; go('build'); },
+  logAdd: (el) => { S.tray = []; S.bq = ''; S.bslot = el.dataset.slot; S.bdate = el.dataset.date; S.bback = S.view === 'log' ? 'log' : 'today'; go('build'); },
   dayDone: (el) => markDay(el.dataset.date, 'done'),
   daySpecial: (el) => markDay(el.dataset.date, 'special'),
   dayUndo: (el) => { delete db.dayStatus[el.dataset.date]; save(); render(); },
@@ -2016,27 +2023,33 @@ function refreshResults() { const r = document.getElementById('results'); if (r)
 function download(name, text, type) { const b = new Blob([text], { type }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
 
 let dragT = null, drag = null;
-function dragEnd(ev, commit) {
+function dragStart(el, y) {
+  dragT = null; const r = el.getBoundingClientRect(); const g = el.cloneNode(true); g.classList.add('ghost');
+  Object.assign(g.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px' });
+  document.body.appendChild(g); el.classList.add('lifted'); document.body.classList.add('dragging'); if (navigator.vibrate) navigator.vibrate(20);
+  drag = { id: el.dataset.drag, el, ghost: g, dy: y - r.top, from: el.closest('[data-slotzone]').dataset.slotzone, zone: null };
+}
+function dragMove(y) {
+  drag.ghost.style.top = (y - drag.dy) + 'px';
+  const z = document.elementFromPoint(window.innerWidth / 2, y); const zone = z && z.closest('[data-slotzone]'); const id = zone ? zone.dataset.slotzone : null;
+  if (id !== drag.zone) { document.querySelectorAll('[data-slotzone]').forEach((x) => x.classList.toggle('drop', x.dataset.slotzone === id && id !== drag.from)); drag.zone = id; if (id && id !== drag.from) drag.ghost.dataset.to = 'วางที่มื้อ' + slotName(id); else delete drag.ghost.dataset.to; }
+}
+function dragEnd(commit) {
   clearTimeout(dragT); dragT = null; if (!drag) return; const d = drag; drag = null;
-  d.ghost.remove(); d.el.style.opacity = ''; document.querySelectorAll('[data-slotzone]').forEach((z) => (z.style.background = ''));
-  if (commit && d.zone && d.zone !== d.from) { const e = db.entries.find((x) => x.id === d.id); if (e) { e.slot = d.zone; e.updatedAt = new Date().toISOString(); save(); render(); toast('ย้ายไปมื้อ' + SLOTS.find((x) => x.id === d.zone).name + 'แล้ว'); } }
+  d.ghost.remove(); d.el.classList.remove('lifted'); document.body.classList.remove('dragging'); document.querySelectorAll('.drop').forEach((z) => z.classList.remove('drop'));
+  if (commit && d.zone && d.zone !== d.from) { const e = db.entries.find((x) => x.id === d.id); if (e) { const to = (slot) => { e.slot = slot; e.updatedAt = new Date().toISOString(); };
+    to(d.zone); save(); S.mopen = { ...S.mopen, [e.date + d.zone]: true }; S.moved = e.id; render(); S.moved = null; const nm = partName(e.name); toast('ย้าย' + (nm.length > 22 ? nm.slice(0, 22) + '…' : nm) + 'ไปมื้อ' + slotName(d.zone) + 'แล้ว', () => to(d.from)); } }
   pressed = true; setTimeout(() => { pressed = false; }, 400);
 }
-document.addEventListener('pointerdown', (ev) => { const el = ev.target.closest('[data-drag]'); if (!el) return; const sx = ev.clientX, sy = ev.clientY;
-  const zone0 = el.closest('[data-slotzone]'); clearTimeout(dragT);
-  dragT = setTimeout(() => { dragT = null; const r = el.getBoundingClientRect(); const g = el.cloneNode(true);
-    Object.assign(g.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', margin: 0, zIndex: 999, pointerEvents: 'none', transform: 'scale(1.04) rotate(-1.5deg)', boxShadow: '0 16px 36px rgba(31,31,31,.25)', transition: 'transform .12s' });
-    document.body.appendChild(g); el.style.opacity = '.3'; if (navigator.vibrate) navigator.vibrate(20);
-    drag = { id: el.dataset.drag, el, ghost: g, dy: sy - r.top, left: r.left, from: zone0 && zone0.dataset.slotzone, zone: null }; }, 380);
+document.addEventListener('pointerdown', (ev) => { const el = ev.target.closest('[data-drag]'); if (!el || drag) return; const sx = ev.clientX, sy = ev.clientY; clearTimeout(dragT);
+  if (ev.target.closest('[data-grip]')) { ev.preventDefault(); return dragStart(el, sy); }
+  dragT = setTimeout(() => dragStart(el, sy), 380);
   const early = (e) => { if (!dragT) return; if (Math.hypot(e.clientX - sx, e.clientY - sy) > 10) { clearTimeout(dragT); dragT = null; } };
   document.addEventListener('pointermove', early, { once: false }); setTimeout(() => document.removeEventListener('pointermove', early), 600); });
 document.addEventListener('touchmove', (ev) => { if (drag) ev.preventDefault(); }, { passive: false });
-document.addEventListener('pointermove', (ev) => { if (!drag) return; drag.ghost.style.top = (ev.clientY - drag.dy) + 'px';
-  const z = document.elementFromPoint(window.innerWidth / 2, ev.clientY); const zone = z && z.closest('[data-slotzone]'); const id = zone ? zone.dataset.slotzone : null;
-  if (id !== drag.zone) { document.querySelectorAll('[data-slotzone]').forEach((x) => (x.style.background = x.dataset.slotzone === id && id !== drag.from ? '#FFF3B0' : '')); drag.zone = id; }
-  if (ev.clientY < 80) window.scrollBy(0, -12); else if (ev.clientY > window.innerHeight - 110) window.scrollBy(0, 12); });
-document.addEventListener('pointerup', (ev) => { if (dragT) { clearTimeout(dragT); dragT = null; } if (drag) dragEnd(ev, true); });
-document.addEventListener('pointercancel', (ev) => { if (dragT) { clearTimeout(dragT); dragT = null; } if (drag) dragEnd(ev, false); });
+document.addEventListener('pointermove', (ev) => { if (!drag) return; dragMove(ev.clientY); if (ev.clientY < 80) window.scrollBy(0, -12); else if (ev.clientY > window.innerHeight - 110) window.scrollBy(0, 12); });
+document.addEventListener('pointerup', () => dragEnd(true));
+document.addEventListener('pointercancel', () => dragEnd(false));
 document.addEventListener('contextmenu', (ev) => { if (ev.target.closest('[data-drag]')) ev.preventDefault(); });
 let pressT = null, pressed = false;
 document.addEventListener('pointerdown', (ev) => { const el = ev.target.closest('[data-press]'); pressed = false; if (!el) return; const sx = ev.clientX, sy = ev.clientY;
@@ -2049,7 +2062,7 @@ document.addEventListener('click', (ev) => {
   const el = ev.target.closest('[data-act]'); if (!el || el.disabled) return;
   const act = el.dataset.act; if (A[act]) { if (act !== 'overlay') ev.stopPropagation(); A[act](el, ev); }
 });
-document.addEventListener('change', (ev) => { const el = ev.target; if (el.dataset && el.dataset.change === 'trayG' && S.tray) { const t = S.tray[Number(el.dataset.i)]; const g = Math.round(num(el.value) || 0); if (t && g > 0 && g <= 3000) t.grams = g; render(); return; } if (el.dataset && el.dataset.change === 'dslTime' && el.value && S.dsl) { S.dsl[el.dataset.f] = el.value.slice(0, 5); render(); return; } if (el.dataset && el.dataset.change === 'sleepTime' && el.value && S.sheet) { S.sheet[el.dataset.f] = el.value.slice(0, 5); renderLayer(); return; } if (el.dataset && el.dataset.change === 'periodPick' && el.value) { const v = el.value; periodEdit('บันทึกประจำเดือน ' + thDate(v), () => { if (!db.periods.includes(v)) db.periods.push(v); }); } });
+document.addEventListener('change', (ev) => { const el = ev.target; if (el.dataset && el.dataset.change === 'trayG' && S.tray) { const t = S.tray[Number(el.dataset.i)]; const g = Math.round(num(el.value) || 0); if (t && g > 0 && g <= 3000) { const f = resolveFood(t.foodId); if (f.kind === 'sized') t.grams = g; else t.qty = g / gramsPer(f); } render(); return; } if (el.dataset && el.dataset.change === 'dslTime' && el.value && S.dsl) { S.dsl[el.dataset.f] = el.value.slice(0, 5); render(); return; } if (el.dataset && el.dataset.change === 'sleepTime' && el.value && S.sheet) { S.sheet[el.dataset.f] = el.value.slice(0, 5); renderLayer(); return; } if (el.dataset && el.dataset.change === 'periodPick' && el.value) { const v = el.value; periodEdit('บันทึกประจำเดือน ' + thDate(v), () => { if (!db.periods.includes(v)) db.periods.push(v); }); } });
 document.addEventListener('input', (ev) => {
   const el = ev.target; const k = el.dataset && el.dataset.input; if (!k) return;
   if (k === 'q') { S.q = el.value; S.comp = null; refreshResults(); return; }
@@ -2093,7 +2106,7 @@ else {
 render();
 if (window.__fixSave) setTimeout(() => { try { save(); } catch (e) {} }, 300);
 if ((typeof Cloud !== 'undefined')) Cloud.init();
-const APP_VER = 'v53';
+const APP_VER = 'v54';
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   const had = !!navigator.serviceWorker.controller; let reloaded = false;
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
