@@ -75,8 +75,10 @@ const priceKey = (e) => e.foodId || e.name;
 function priceFor(id, name) { const mine = db.prices || {}; const T = typeof PRICES === 'undefined' ? {} : PRICES;
   const x = (id && mine[id]) || (name && mine[name]) || (id && T[id]) || (name && T[name]); return x && x.b > 0 ? x : null; }
 function priceBase(e) { const f = e.foodId ? resolveFood(e.foodId) : null;
+  if (f && f.raw) return { mult: f.price1 * (f.kind === 'sized' ? (e.grams || f.def) / 100 : e.qty || 1), unit: e.unitLabel || f.unit };
   if (f && f.kind === 'sized') return { mult: (e.grams || f.def || 100) / 100, unit: '100 g' };
   if (f) return { mult: e.qty || 1, unit: f.unit || 'มื้อ' };
+  if (e.part) return { mult: (e.qty || 1) * e.part, unit: e.grams ? Math.round(e.grams / (e.qty || 1) / e.part) + ' g' : r1(1 / e.part) + ' ' + String(e.unitLabel || '').replace(/^[\d.]+\s*/, '') };
   const q = e.qty || 1; return { mult: q, unit: q === 1 ? (e.unitLabel || 'ครั้ง') : (String(e.unitLabel || '').replace(/^[\d.]+\s*/, '') || 'ครั้ง') }; }
 function costOf(e) { const p = priceFor(e.foodId, e.name); return p ? { b: p.b * priceBase(e).mult, est: !!p.e } : null; }
 function costSum(list) { let b = 0, est = false, n = 0; list.forEach((e) => { const c = costOf(e); if (c) { b += c.b; n++; est = est || c.est; } }); return n ? { b, est, n } : null; }
@@ -170,6 +172,7 @@ function addEntry(food, opt = {}) {
   const qty = opt.qty || 1;
   const unit = food.kind === 'sized' ? (opt.grams || food.def) + ' g' : qty + ' ' + (food.unit || 'หน่วย');
   const e = { id: uid(), userId: db.userId, date, slot, foodId: food.raw ? null : food.id, name: food.name, icon: food.icon, cat: food.cat, qty, grams: opt.grams || null, unitLabel: opt.label || unit, k: r1(n.k), p: r1(n.p), f: r1(n.f), src: opt.src || food.src || 'dict', createdAt: new Date().toISOString(), schemaVersion: 1 };
+  if (food.raw) e.part = priceBase({ foodId: food.id, qty, grams: e.grams }).mult / qty;
   db.entries.push(e); food.lastUsed = e.createdAt; food.uses = (food.uses || 0) + 1; save();
   return e;
 }
@@ -1232,10 +1235,10 @@ function widgetSheet(closeBtn) {
 /* ================= v6: plates · builder · groups · overview · period ================= */
 const resolveFood = (id) => (String(id).startsWith('entry:') ? entryFood(id.slice(6)) : foodById(id) || mealFoods().find((m) => m.id === id) || null);
 /* meals Claude logged have no food record: treat the entry itself as a one-off food so it can go on a plate again */
-function entryFood(id) { const e = db.entries.find((x) => x.id === id); if (!e) return null; const base = { id: 'entry:' + id, raw: true, name: e.name, icon: e.icon || 'main', cat: e.cat, src: e.src };
+function entryFood(id) { const e = db.entries.find((x) => x.id === id); if (!e) return null; const base = { id: 'entry:' + id, raw: true, name: e.name, icon: e.icon || 'main', cat: e.cat, src: e.src }; const pm = priceBase({ ...e, foodId: null }).mult; // price1 = how many priced portions one unit (or 100 g) is
   const m = String(e.unitLabel || '').match(/^(\d+(?:\.\d+)?)\s*(.*)$/); const unit = m ? m[2] : e.unitLabel; const g = e.grams || (m && unit === 'g' ? Number(m[1]) : null);
-  if (g) return { ...base, kind: 'sized', unit: 'g', def: g, per100: { k: e.k / g * 100, p: e.p / g * 100, f: e.f / g * 100 } };
-  const q = entryQty(e); return { ...base, kind: 'item', unit: unit || 'จาน', n: { k: e.k / q, p: e.p / q, f: e.f / q } }; }
+  if (g) return { ...base, kind: 'sized', unit: 'g', def: g, price1: pm / g * 100, per100: { k: e.k / g * 100, p: e.p / g * 100, f: e.f / g * 100 } };
+  const q = entryQty(e); return { ...base, kind: 'item', unit: unit || 'จาน', price1: pm / q, n: { k: e.k / q, p: e.p / q, f: e.f / q } }; }
 /* "5 แท่ง" is stored as qty 1 with the count in its label */
 const entryQty = (e) => { const m = String(e.unitLabel || '').match(/^(\d+(?:\.\d+)?)/); return (m && Number(m[1])) || e.qty || 1; };
 /* "คะน้าต้ม 200 g" = one serving weighs 200 g, so it can be logged by gram. "ไข่ข้น 30 g" is protein, not weight. */
