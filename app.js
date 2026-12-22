@@ -210,14 +210,23 @@ const fillTile = (key, pct, col, tint) => `<span class="ic" style="width:46px;he
 const homeSlot = () => (S.homeSlot && S.homeSlotNow === slotNow() ? S.homeSlot : slotNow());
 const setHomeSlot = (id) => { S.homeSlot = id; S.homeSlotNow = slotNow(); };
 /* outfits for the girl on Today. Nothing picked yet = the seasonal one in December, stripes otherwise. */
-const COSTUMES = [{ id: 'stripe', name: 'เสื้อลาย', src: 'w/today-girl.webp', right: -22 }, { id: 'santa', name: 'ซานต้า', src: 'w/girl-santa.webp', right: -8 }, { id: 'deer', name: 'กวางน้อย', src: 'w/girl-deer.webp', right: -14 }];
+const COSTUMES = [{ id: 'stripe', name: 'เสื้อลาย', src: 'w/today-girl.webp', right: -22 }, { id: 'santa', name: 'ซานต้า', xmas: true, src: 'w/girl-santa.webp', right: -8 }, { id: 'deer', name: 'กวางน้อย', xmas: true, src: 'w/girl-deer.webp', right: -14 }];
 const costume = () => COSTUMES.find((c) => c.id === db.costume) || COSTUMES[todayKey().slice(5, 7) === '12' ? 1 : 0];
+/* a string of small warm lights under the status bar, in December while she wears a Christmas outfit */
+const LIGHTS_ON = () => !!costume().xmas && todayKey().slice(5, 7) === '12';
+function xmasLights() {
+  const at = (a, b, sag, t) => ({ x: a + (b - a) * t, y: 1 + sag * 4 * t * (1 - t), r: Math.atan(sag * 4 * (1 - 2 * t) / (b - a)) * 57.3 });
+  const swags = [[-8, 128, 17], [128, 262, 20], [262, 398, 17]];
+  const wire = swags.map(([a, b, sag]) => `M${a} 1Q${(a + b) / 2} ${1 + sag * 2} ${b} 1`).join('');
+  const bulbs = swags.flatMap(([a, b, sag], i) => [0.14, 0.38, 0.62, 0.86].map((t, j) => { const p = at(a, b, sag, t); return `<g transform="translate(${r1(p.x)} ${r1(p.y)}) rotate(${r1(p.r * 0.6)})"><circle class="glow" cy="9" r="13" fill="url(#xg)" style="animation-delay:${-((i * 4 + j) * 7 % 12) / 3}s"/><rect x="-2" y="-1" width="4" height="4.5" rx="1" fill="#4B5A44"/><path d="M0 3C3.4 5 4.4 8 3.6 10.6C3 12.8 1.5 14.4 0 15.4C-1.5 14.4 -3 12.8 -3.6 10.6C-4.4 8 -3.4 5 0 3Z" fill="#FFC23D"/><ellipse cx="-0.9" cy="8" rx="1.1" ry="2.4" fill="#FFF3C9"/></g>`; })).join('');
+  return `<svg class="xmas" viewBox="0 0 390 48" aria-hidden="true"><defs><radialGradient id="xg"><stop offset="0" stop-color="#FFC93D" stop-opacity=".6"/><stop offset="1" stop-color="#FFD76A" stop-opacity="0"/></radialGradient></defs><path d="${wire}" fill="none" stroke="#4B5A44" stroke-width="1.3"/>${bulbs}</svg>`;
+}
 const slotName = (id) => SLOTS.find((x) => x.id === id).name;
 const PLUS = (px = 14) => `<svg width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="#1F1F1F" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`;
 function vToday() {
   const k = todayKey(); const t = totals(k); const goal = goalOf(k); const rem = goal - t.k; const over = rem < 0; const br = breakOn(); const st = shiftType(k);
   const sub = `<div class="row" style="gap:8px;margin-top:3px;flex-wrap:wrap;font-size:14px">${st && SHIFT_T[st] ? `<button data-act="sheet" data-type="shiftTip" style="border:none;background:none;padding:4px 0;font-size:14px;color:var(--mut)">${SHIFT_T[st].label} เริ่ม ${hm(SHIFT_T[st].from)}</button>` : ''}${br ? `<button data-act="nav" data-to="me" style="border:none;background:#E3F3FD;border-radius:14px;padding:4px 10px;font-size:13px;font-weight:700">พักเครื่อง ${br.day}/7</button>` : waistPill()}</div>`;
-  const head = `<div style="padding:calc(16px + env(safe-area-inset-top)) 20px 0;display:flex;align-items:flex-start;gap:12px"><div style="flex:1;min-width:0"><h1 style="margin:0;font-size:24px;font-weight:700;line-height:1.25">${thDate(k)}</h1>${sub}</div>
+  const lit = LIGHTS_ON(); const head = `${lit ? xmasLights() : ''}<div style="padding:calc(${lit ? 46 : 16}px + env(safe-area-inset-top)) 20px 0;display:flex;align-items:flex-start;gap:12px"><div style="flex:1;min-width:0"><h1 style="margin:0;font-size:24px;font-weight:700;line-height:1.25">${thDate(k)}</h1>${sub}</div>
     <span role="img" aria-label="จดติดต่อกัน ${streakInfo().cur} วัน" style="display:inline-flex;align-items:center;gap:3px;height:40px;font-size:15px;font-weight:700">${svgI('flame', 20)}${streakInfo().cur}</span>
     <button data-act="nav" data-to="me" aria-label="หน้าฉัน · ตั้งค่า" class="back" style="width:40px;height:40px;background:#F6F5F1"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F1F1F" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button></div>`;
   const pct = Math.max(0, rem / goal); const col = br ? '#4AA8E0' : pct < 0.12 ? '#FF9F5A' : '#FFD000';
@@ -1751,7 +1760,9 @@ function render() {
   if (!db) html = vOnboard();
   else html = ({ today: vToday, suggest: vSuggest, pick: vPick, other: vOther, addfood: vAddFood, log: vLog, week: vWeek, weighin: vWeighIn, me: vMe, stickers: vStickers, reward: vReward, recap: vRecap, browse: vBrowse, build: vBuild }[S.view] || vToday)();
   app.innerHTML = html; renderLayer(); renderToast();
-  const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = ['today', 'build', 'log'].includes(S.view) && db ? '#FFFFFF' : '#FFD000';
+  // the iPhone status bar takes the page background, so match it to whatever is at the top of this page
+  const hero = document.querySelector('#app .hero'); const bar = hero && hero.getBoundingClientRect().top + window.scrollY < 4 ? getComputedStyle(hero).backgroundColor : '#FFFFFF';
+  document.documentElement.style.setProperty('--bar', bar); const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = bar;
   if (S.view === 'today' || !S.view) setTimeout(sleepNag, 900);
 }
 function renderLayer() { const t = layer.querySelector('.toast'); layer.innerHTML = sheetHtml(); if (t) layer.appendChild(t); renderToast(); }
@@ -2106,7 +2117,7 @@ else {
 render();
 if (window.__fixSave) setTimeout(() => { try { save(); } catch (e) {} }, 300);
 if ((typeof Cloud !== 'undefined')) Cloud.init();
-const APP_VER = 'v54';
+const APP_VER = 'v55';
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   const had = !!navigator.serviceWorker.controller; let reloaded = false;
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
