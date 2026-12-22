@@ -323,6 +323,15 @@ function searchFoods(q) {
   const pri = (f) => (f.name.toLowerCase().startsWith(s) || (f.aliases || []).some((a) => a.startsWith(s)) ? 0 : 1);
   return [...mine, ...dict].map((f, i) => ({ f, i })).sort((a, b) => pri(a.f) - pri(b.f) || a.i - b.i).map((x) => x.f);
 }
+/* "รายการอาหารของฉัน": the user's own foods only, filtered by name or alias (spaces and + ignored) */
+function myFoodRows(q = '') {
+  const norm = (x) => x.toLowerCase().replace(/[\s+]/g, ''); const sn = norm(q);
+  const list = db.foods.filter((f) => !f.deleted && (!sn || norm(f.name).includes(sn) || (f.aliases || []).some((a) => norm(a).includes(sn)))).sort((a, b) => (b.addon - a.addon) || a.name.localeCompare(b.name, 'th'));
+  const add = (name) => `<button class="btn g" data-act="addFood" data-name="${esc(name)}" style="height:48px;width:100%">+ ${name ? 'เพิ่ม "' + esc(name) + '"' : 'เพิ่มเมนูใหม่'}</button>`;
+  if (!list.length && sn) return `<div class="mut" style="text-align:center;padding:26px 0 16px;font-size:14px">ไม่เจอเมนูนี้ในรายการของคุณ</div>${add(q.trim())}`;
+  return (sn ? '' : add('')) + list.map((f) => { const n = nutr(f); return `<div class="row" style="padding:6px 0;border-bottom:1px solid #F2EEE6">${iconBox(f.icon, 22, 38, 13)}<span style="flex:1;min-width:0"><b style="font-size:14px">${esc(f.name)}</b><span class="small mut" style="display:block">${f.kind === 'sized' ? f.per100.k + ' kcal/100 g' : n ? fmt(n.k) + ' kcal/' + esc(f.unit) : 'ยังไม่มีค่าฉลาก'}${f.addon ? ' · ของเติม ' + (f.hidden ? '(ซ่อน)' : '') : ''}</span></span><button class="chip" style="height:34px" data-act="sheet" data-type="foodMenu" data-id="${f.id}">จัดการ</button></div>`; }).join('');
+}
+function refreshMyFoods() { const q = S.sheet.fq || ''; const r = document.getElementById('fq-res'); if (r) r.innerHTML = myFoodRows(q); const x = document.getElementById('fq-x'); if (x) x.style.display = q ? 'inline-flex' : 'none'; const sh = r && r.closest('.sheet'); if (sh) sh.scrollTop = 0; }
 function vOther() {
   const q = S.q; const back = S.ctx && S.ctx.ret === 'log' ? 'log' : 'today';
   const head = hero('กินอะไรมา?', S.ctx && S.ctx.date && S.ctx.date !== todayKey() ? 'บันทึกลง ' + thDate(S.ctx.date) + ' · ' + SLOTS.find((x) => x.id === S.ctx.slot).name : 'พิมพ์ชื่อ หรือแตะของที่เคยกิน', { back, pb: 58 }) +
@@ -749,9 +758,9 @@ function sheetHtml() {
 `);
   }
   if (s.type === 'foods') {
-    const list = db.foods.filter((f) => !f.deleted).sort((a, b) => (b.addon - a.addon) || a.name.localeCompare(b.name, 'th'));
-    return wrap(`<div class="row"><b style="flex:1;font-size:19px">รายการอาหารของฉัน</b>${closeBtn}</div><button class="btn g" data-act="addFood" data-name="" style="height:48px">+ เพิ่มเมนูใหม่</button>
-      ${list.map((f) => { const n = nutr(f); return `<div class="row" style="padding:6px 0;border-bottom:1px solid #F2EEE6">${iconBox(f.icon, 22, 38, 13)}<span style="flex:1;min-width:0"><b style="font-size:14px">${esc(f.name)}</b><span class="small mut" style="display:block">${f.kind === 'sized' ? f.per100.k + ' kcal/100 g' : n ? fmt(n.k) + ' kcal/' + esc(f.unit) : 'ยังไม่มีค่าฉลาก'}${f.addon ? ' · ของเติม ' + (f.hidden ? '(ซ่อน)' : '') : ''}</span></span><button class="chip" style="height:34px" data-act="sheet" data-type="foodMenu" data-id="${f.id}">จัดการ</button></div>`; }).join('')}`);
+    return wrap(`<div style="position:sticky;top:-10px;z-index:2;background:#fff;margin:0 -18px;padding:4px 18px 10px;display:flex;flex-direction:column;gap:12px"><div class="row"><b style="flex:1;font-size:19px">รายการอาหารของฉัน</b>${closeBtn}</div>
+      <div style="position:relative"><label class="sr" for="fq">ค้นหาเมนู</label><input id="fq" class="search" data-input="sheet.fq" value="${esc(s.fq || '')}" placeholder="ค้นหาเมนู" autocomplete="off" enterkeyhint="search" style="height:50px;background:var(--g);box-shadow:none;padding-right:52px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F1F1F" stroke-width="2.2" stroke-linecap="round" style="position:absolute;left:18px;top:15px;pointer-events:none" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><button id="fq-x" data-act="fqClear" aria-label="ลบคำที่พิมพ์" style="position:absolute;right:3px;top:3px;width:44px;height:44px;border:none;background:none;font-size:20px;color:var(--mut);align-items:center;justify-content:center;display:${s.fq ? 'inline-flex' : 'none'}">×</button></div></div>
+      <div id="fq-res" style="min-height:70vh">${myFoodRows(s.fq)}</div>`);
   }
   if (s.type === 'foodMenu') {
     const f = foodById(s.id);
@@ -942,11 +951,13 @@ function coachWeekSheet(wrap, closeBtn) {
 
 /* ================= habits: streak · stickers · reward · recap ================= */
 const LOGGED = (k) => db.dayStatus[k] === 'done' || db.dayStatus[k] === 'special';
+/* streak = days in a row with anything logged; forgetting to tap "ครบแล้ว" must not reset it */
 function streakInfo() {
-  const today = todayKey(); let d = LOGGED(today) ? today : addDays(today, -1); let cur = 0;
-  while (LOGGED(d)) { cur++; d = addDays(d, -1); }
-  const keys = Object.keys(db.dayStatus).filter(LOGGED).sort(); let best = 0, run = 0, prev = null;
-  keys.forEach((k) => { run = prev && addDays(prev, 1) === k ? run + 1 : 1; best = Math.max(best, run); prev = k; });
+  const today = todayKey(); const days = new Set([...db.entries.map((e) => e.date), ...Object.keys(db.dayStatus).filter(LOGGED)].filter((d) => d <= today));
+  let d = days.has(today) ? today : addDays(today, -1); let cur = 0;
+  while (days.has(d)) { cur++; d = addDays(d, -1); }
+  let best = 0, run = 0, prev = null;
+  [...days].sort().forEach((k) => { run = prev && addDays(prev, 1) === k ? run + 1 : 1; best = Math.max(best, run); prev = k; });
   return { cur, best: Math.max(best, cur) };
 }
 const faceDot = (px, bg = '#FFE680') => `<span class="ic" style="width:${px}px;height:${px}px;border-radius:${px / 2}px;background:${bg}">${mascot('happy', Math.round(px * 0.84))}</span>`;
@@ -1005,7 +1016,7 @@ function finishDayCard() {
   const k = todayKey(); const h = new Date().getHours();
   if (LOGGED(k)) return `<div class="card row" style="margin-top:12px;background:var(--yll);box-shadow:none;gap:10px">${db.dayStatus[k] === 'special' ? cakeDot(40) : faceDot(40)}<span style="flex:1"><b style="font-size:14px">วันนี้จดครบแล้ว</b><span class="small mut" style="display:block">ได้สติกเกอร์แล้ว · กินเพิ่มก็บันทึกต่อได้</span></span></div>`;
   if (!entriesOn(k).length || (h < 17 && h >= 4)) return '';
-  return `<div class="card" style="margin-top:12px;display:flex;flex-direction:column;gap:10px"><div class="row" style="gap:10px">${mascot('plate', 46)}<span style="flex:1"><b style="font-size:15px">วันนี้จดครบแล้วหรือยัง?</b><span class="small mut" style="display:block">กดแล้วได้สติกเกอร์ ไฟไม่ดับ</span></span></div>
+  return `<div class="card" style="margin-top:12px;display:flex;flex-direction:column;gap:10px"><div class="row" style="gap:10px">${mascot('plate', 46)}<span style="flex:1"><b style="font-size:15px">วันนี้จดครบแล้วหรือยัง?</b><span class="small mut" style="display:block">กดแล้วได้สติกเกอร์</span></span></div>
     <div class="grid2" style="gap:8px"><button class="btn" data-act="markToday" data-v="done" style="height:48px">ครบแล้ว</button><button class="btn w" data-act="markToday" data-v="special" style="height:48px;font-size:14px">${svgI('cake', 18)} วันมื้อพิเศษ</button></div></div>`;
 }
 
@@ -1048,7 +1059,7 @@ function vStickers() {
       <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));font-size:12px;font-weight:700;color:var(--mut);text-align:center">${['จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส', 'อา'].map((x) => `<span>${x}</span>`).join('')}</div>
       <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:8px">${cells}</div></div>
     ${rewardMini()}
-    <div class="row small mut" style="margin:12px 22px 0;gap:14px;font-size:12px;flex-wrap:wrap"><span class="row" style="gap:5px">${faceDot(18)}จดครบ</span><span class="row" style="gap:5px">${cakeDot(18)}มื้อพิเศษ</span><span class="row" style="gap:5px"><span style="width:9px;height:9px;border-radius:5px;background:#DDDDD8"></span>ไม่ได้จด (ไฟดับ)</span></div>` + nav();
+    <div class="row small mut" style="margin:12px 22px 0;gap:14px;font-size:12px;flex-wrap:wrap"><span class="row" style="gap:5px">${faceDot(18)}จดครบ</span><span class="row" style="gap:5px">${cakeDot(18)}มื้อพิเศษ</span><span class="row" style="gap:5px"><span style="width:9px;height:9px;border-radius:5px;background:#DDDDD8"></span>ยังไม่ได้กดครบ</span></div>` + nav();
 }
 
 /* --- reward --- */
@@ -1858,6 +1869,7 @@ const A = {
   coachGo: (el) => { const m = el.dataset.m; const b = (S.sheet && S.sheet.basket) || []; if (!b.length) return; const es = b.map((it) => { const f = foodById(it.id); if (!f) return null; return addEntry(f, f.kind === 'sized' ? { grams: Math.round(f.def * it.q), date: todayKey(), slot: slotNow() } : { qty: it.q, date: todayKey(), slot: slotNow() }); }).filter(Boolean);
     db.coachCheck = { date: todayKey(), at: Date.now() + (m === 'hungry' ? 30 : 15) * 60e3, mode: m }; save(); closeSheet(); render(); toast('จดให้แล้ว เดี๋ยวกลับมาถามนะ'); },
   cbAdd: (el) => { const s = S.sheet; s.basket = s.basket || []; const ex = s.basket.find((x) => x.id === el.dataset.id); if (ex) ex.q += foodById(ex.id).kind === 'sized' ? 0.5 : 1; else s.basket.push({ id: el.dataset.id, q: 1 }); s.cq = ''; const sc = document.querySelector('.sheet') && document.querySelector('.sheet').scrollTop; renderLayer(); const n = document.querySelector('.sheet'); if (n && sc != null) n.scrollTop = sc; },
+  fqClear: () => { S.sheet.fq = ''; const i = document.getElementById('fq'); if (i) { i.value = ''; i.focus(); } refreshMyFoods(); },
   cbClear: () => { S.sheet.cq = ''; const i = document.querySelector('[data-input="sheet.cq"]'); if (i) { i.value = ''; i.focus(); } const r = document.getElementById('cq-res'); if (r) r.innerHTML = ''; const x = document.getElementById('cq-x'); if (x) x.style.display = 'none'; },
   cbQ: (el) => { const s = S.sheet; const it = s.basket[Number(el.dataset.i)]; const st = foodById(it.id).kind === 'sized' ? 0.5 : 1; it.q = Math.round((it.q + st * Number(el.dataset.d)) * 2) / 2; if (it.q <= 0) s.basket.splice(Number(el.dataset.i), 1); const sc = document.querySelector('.sheet').scrollTop; renderLayer(); const n = document.querySelector('.sheet'); if (n) n.scrollTop = sc; },
   coachOk: () => { delete db.coachCheck; save(); render(); toast('เก่งมาก ผ่านไปได้แล้ว'); },
@@ -2045,6 +2057,7 @@ document.addEventListener('input', (ev) => {
   if (k === 'rwName') { S.rw.name = el.value; return; }
   if (k === 'bq') { S.bq = el.value; refreshBuild(); return; }
   if (k === 'sheet.name') { S.sheet.name = el.value; return; }
+  if (k === 'sheet.fq') { S.sheet.fq = el.value; refreshMyFoods(); return; }
   if (k === 'sheet.cq') { S.sheet.cq = el.value; const r = document.getElementById('cq-res'); if (r) r.innerHTML = coachSearch(el.value); const x = document.getElementById('cq-x'); if (x) x.style.display = el.value ? 'inline-flex' : 'none'; return; }
   if (k === 'sheet.txt') { S.sheet.txt = el.value; const pre = document.querySelector('.sheet pre'); if (pre) pre.textContent = askText([...(S.sheet.sel || []), el.value.trim()].filter(Boolean).join(' · ')); return; }
   if (k === 'sheet.minTxt') { S.sheet.minTxt = el.value; const v = num(el.value); if (v > 0) S.sheet.min = v;
