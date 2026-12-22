@@ -31,7 +31,7 @@ const Cloud = {
       let sug = null;
       try { const sc = suggestCombos(k, 'all'); const b = sc.combos[0];
         if (b) sug = { items: b.items.map((i) => ({ icon: i.food.icon, q: i.food.kind === 'sized' ? i.grams + 'g' : '×' + i.qty, name: i.food.name })), k: Math.round(b.sum.k), p: Math.round(b.sum.p) }; } catch (e) {}
-      return { date: k, name: db.profile.name || '', goal: Math.round(goalOf(k)), base: Math.round(goalOf(k)), eaten: Math.round(t.k), protein: Math.round(t.p), pT, fiber: Math.round(t.f), fT: FIBER, streak: streakInfo().cur, loggedToday: LOGGED(k), sug, at: new Date().toISOString(), hist: this.history(k, pT) };
+      return { date: k, name: db.profile.name || '', goal: Math.round(goalOf(k)), base: Math.round(goalOf(k)), next: Math.round(goalOf(addDays(k, 1))), eaten: Math.round(t.k), protein: Math.round(t.p), pT, fiber: Math.round(t.f), fT: FIBER, streak: streakInfo().cur, loggedToday: LOGGED(k), sug, at: new Date().toISOString(), hist: this.history(k, pT) };
     } catch (e) { return null; }
   },
   /* for the weekly KANN life summary: last 70 days of daily totals + meal list, and the body log */
