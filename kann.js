@@ -4,8 +4,11 @@ const KANN_RECIPES = [{"id":"top_steamed_pumpkin","n":"ฟักทองบด"
 {"id":"top_berry_chia_jam","n":"แยมเบอร์รี่เจีย","e":"🫐","g":"sweet","k":62,"p":1.4,"min":6,"a":false},
 {"id":"top_apple_cinnamon","n":"แอปเปิ้ลอบเชย","e":"🍎","g":"sweet","k":78,"p":0.5,"min":5,"a":false},
 {"id":"top_tofu_vanilla_cream","n":"ครีมเต้าหู้วนิลา","e":"🍶","g":"sweet","k":85,"p":6,"min":3,"a":false},
+{"id":"sweet_blueberry_sweet_potato_cake","n":"เค้กมันม่วงบลูเบอร์รี่ (1 ใน 6 ส่วน)","e":"🎂","g":"sweet","k":102,"p":4.3,"min":100,"a":false},
 {"id":"sweet_tofu_strawberry_softserve","n":"ซอฟต์เสิร์ฟเต้าหู้สตรอเบอร์รี่","e":"🍦","g":"sweet","k":102,"p":6.5,"min":5,"a":false},
 {"id":"sweet_soy_egg_custard","n":"คัสตาร์ดไข่นมถั่วเหลือง","e":"🍮","g":"sweet","k":126,"p":11.1,"min":6,"a":false},
+{"id":"sweet_purple_potato_mash","n":"มันม่วงบดอบเชย","e":"💜","g":"sweet","k":130,"p":2.4,"min":12,"a":false},
+{"id":"sweet_chickpea_purple_potato_bites","n":"ขนมถั่วลูกไก่มันม่วงอบ (1 ใน 3 ส่วน)","e":"🧆","g":"sweet","k":136,"p":7.1,"min":60,"a":false},
 {"id":"meal_matcha_chia_pudding","n":"พุดดิ้งเจียมัทฉะ","e":"🍵","g":"sweet","k":166,"p":10.2,"min":13,"a":false},
 {"id":"base_red_lentil_wrap","n":"แรปถั่วเขียวซีก","e":"🌮","g":"carb","k":174,"p":12.3,"min":8,"a":false},
 {"id":"meal_berry_oat_smoothie","n":"สมูทตี้เบอร์รี่โอ๊ต","e":"🥤","g":"sweet","k":180,"p":9.8,"min":3,"a":false},
@@ -40,4 +43,5 @@ const KANN_RECIPES = [{"id":"top_steamed_pumpkin","n":"ฟักทองบด"
 {"id":"carb_pumpkin_ginger_pancake","n":"แพนเค้กฟักทองขิงอบเชย","e":"🎃","g":"carb","k":387,"p":34.8,"min":12,"a":true},
 {"id":"cheese_cottage_oat_pancake","n":"แพนเค้กโอ๊ต Cottage cheese","e":"🥞","g":"carb","k":416,"p":35.8,"min":15,"a":true},
 {"id":"meal_light_tomyum","n":"ต้มยำกุ้งน้ำข้นเส้นโปรตีน","e":"🍲","g":"meal","k":434,"p":52.2,"min":12,"a":false},
+{"id":"meal_cabbage_okonomiyaki","n":"โอโคโนมิยากิกะหล่ำปลี","e":"🥬","g":"meal","k":445,"p":36.4,"min":25,"a":false},
 {"id":"meal_creamy_malatang","n":"หม่าล่าครีมเต้าหู้เนยถั่ว","e":"🌶️","g":"meal","k":466,"p":49.9,"min":12,"a":false}];
