@@ -203,6 +203,9 @@ function ring(pct, size, stroke, col, track, over = 0) {
 const fillTile = (key, pct, col, tint) => `<span class="ic" style="width:46px;height:46px;border-radius:15px;background:linear-gradient(to top,${col} ${pct}%,${tint} ${pct}%)">${svgI(key, 28)}</span>`;
 
 /* ================= views ================= */
+/* the meal picked on Today: what the log button logs into. Goes back to "now" when the time of day moves on. */
+const homeSlot = () => (S.homeSlot && S.homeSlotNow === slotNow() ? S.homeSlot : slotNow());
+const setHomeSlot = (id) => { S.homeSlot = id; S.homeSlotNow = slotNow(); };
 const slotName = (id) => SLOTS.find((x) => x.id === id).name;
 const PLUS = (px = 14) => `<svg width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="#1F1F1F" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`;
 function vToday() {
@@ -218,7 +221,13 @@ function vToday() {
     <button data-act="${COACH && COACH.week === mondayOf(k) ? 'sheet' : 'noop'}" data-type="coachWeek" aria-label="${over ? 'เกินมา ' + fmt(-rem) : 'กินได้อีก ' + fmt(rem)} kcal จาก ${fmt(goal)} · ดูงบของสัปดาห์" style="position:absolute;left:18px;top:12px;width:196px;height:196px;border:none;background:none;padding:0;border-radius:98px">${ring(over ? 0 : pct, 196, 16, col, over ? '#FFD9C7' : '#F0EEE8')}
       <span style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15"><span class="mut" style="font-size:15px">${over ? 'เกินมา' : 'กินได้อีก'}</span><b style="font-size:48px;letter-spacing:-.5px;${over ? 'color:#C2522E' : ''}">${fmt(Math.abs(rem))}</b><span class="mut" style="font-size:14px">จาก ${fmt(goal)} kcal</span></span></button>
     <div style="position:absolute;left:24px;bottom:4px;display:flex;flex-direction:column;gap:10px">${nut('chicken', 'โปรตีน', t.p, proteinTarget())}${nut('veg', 'ไฟเบอร์', t.f, FIBER)}</div></div>`;
-  return head + hero + coachCheckCard() + `<div style="padding:16px 16px 0"><button data-act="openBuild" class="btn" style="height:58px;border-radius:29px;font-size:18px;gap:10px"><span class="ic" style="width:28px;height:28px;border-radius:14px;background:#fff">${PLUS(13)}</span>จดมื้อ${slotName(slotNow())}</button></div>` + todayTiles(k) + `<div style="padding:24px 20px 0"><b style="font-size:18px;display:block;margin-bottom:4px">วันนี้กินอะไรไป</b>${mealList(k)}</div>` + `<div style="padding:0 4px">${finishDayCard()}</div>` + nav();
+  return head + hero + coachCheckCard() + `<div style="padding:14px 16px 0">${mealStrip(k)}<button data-act="openBuild" class="btn" style="margin-top:10px;height:58px;border-radius:29px;font-size:18px;gap:10px"><span class="ic" style="width:28px;height:28px;border-radius:14px;background:#fff">${PLUS(13)}</span>จดมื้อ${slotName(homeSlot())}</button></div>` + todayTiles(k) + `<div style="padding:24px 20px 0"><b style="font-size:18px;display:block;margin-bottom:4px">วันนี้กินอะไรไป</b>${mealList(k)}</div>` + `<div style="padding:0 4px">${finishDayCard()}</div>` + nav();
+}
+/* kcal per meal at a glance; tap = pick the meal the log button logs into */
+function mealStrip(k) {
+  const cur = homeSlot();
+  return `<div role="radiogroup" aria-label="เลือกมื้อที่จะจด" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px">${SLOTS.map((s) => { const on = s.id === cur; const list = entriesOn(k).filter((e) => e.slot === s.id); const sum = fmt(list.reduce((a, e) => a + e.k, 0));
+    return `<button role="radio" aria-checked="${on}" aria-label="${s.name}${list.length ? ' ' + sum + ' kcal' : ''}" data-act="homeSlotPick" data-v="${s.id}" style="border:none;background:none;padding:6px 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px"><span class="ic" style="width:46px;height:46px;border-radius:23px;background:${on ? '#FFF3B0;box-shadow:0 0 0 2px #FFD000' : '#F6F5F1'}">${slotSvg(s.id, 24)}</span><span style="font-size:13px;font-weight:${on ? 700 : 500};color:${on ? 'var(--ink)' : 'var(--mut)'};white-space:nowrap">${s.name}</span><span style="font-size:13px;font-weight:700;height:17px">${list.length ? sum : ''}</span></button>`; }).join('')}</div>`;
 }
 /* all five meals of a day in one list. Drag a food by its grip (or hold the row) onto another meal to move it there. */
 const GRIP = '<svg width="12" height="18" viewBox="0 0 12 18" fill="#B9B5AA" aria-hidden="true"><circle cx="3" cy="3" r="1.6"/><circle cx="9" cy="3" r="1.6"/><circle cx="3" cy="9" r="1.6"/><circle cx="9" cy="9" r="1.6"/><circle cx="3" cy="15" r="1.6"/><circle cx="9" cy="15" r="1.6"/></svg>';
@@ -1815,7 +1824,8 @@ const A = {
   protKg: (el) => { db.profile.protPerKg = Number(el.dataset.v); save(); renderLayer(); render(); },
   watchPct: (el) => { db.profile.watchPct = Number(el.dataset.v); save(); renderLayer(); render(); },
   openLog: (el) => { S.logDate = el.dataset.date; go('log'); },
-  openBuild: () => { S.tray = []; S.bq = ''; S.bslot = slotNow(); S.bdate = null; S.bback = 'today'; go('build'); },
+  homeSlotPick: (el) => { setHomeSlot(el.dataset.v); render(); },
+  openBuild: () => { S.tray = []; S.bq = ''; S.bslot = homeSlot(); S.bdate = null; S.bback = 'today'; go('build'); },
   partAdd: (el) => { const id = el.dataset.id; const x = recentParts(8).find((p) => p.id === id); S.tray = S.tray || []; const i = S.tray.findIndex((t) => t.foodId === id); if (i >= 0) S.tray.splice(i, 1); else if (x) S.tray.push({ foodId: id, qty: x.qty, grams: x.grams }); render(); },
   manyAdd: () => { const hit = parseMany(S.bq || '').filter((m) => m.f); hit.forEach((m) => ensureFood(m.f)); S.tray = [...(S.tray || []), ...hit.filter((m) => m.f.kind === 'sized' || nutr(m.f)).map((m) => m.t)]; S.bq = ''; render(); },
   pastPick: (el) => { const m = pastMeals().find((x) => x.date === el.dataset.d && x.slot === el.dataset.slot); if (!m) return; S.tray = m.es.map((e) => { const f = e.foodId ? resolveFood(e.foodId) : null; const same = f && (f.kind === 'sized' ? e.grams : nutr(f)); const id = same ? f.id : 'entry:' + e.id; const x = resolveFood(id); return { foodId: id, qty: x.kind === 'sized' ? 1 : same ? e.qty || 1 : entryQty(e), grams: x.kind === 'sized' ? e.grams || x.def : null }; }); closeSheet(); render(); },
@@ -1824,7 +1834,7 @@ const A = {
   trayQ: (el) => { const t = S.tray[Number(el.dataset.i)]; const f = resolveFood(t.foodId); const d = Number(el.dataset.d);
     if (f.kind === 'sized') { const st = (f.def || 100) >= 150 ? 50 : Math.max(10, Math.round((f.def || 100) / 40) * 10); t.grams = Math.max(0, Math.round((t.grams + d * st) / st) * st); if (!t.grams) S.tray.splice(Number(el.dataset.i), 1); } else if (gramsPer(f)) { const gp = gramsPer(f); t.qty = Math.max(0, Math.round((t.qty * gp + d * 25) / 25) * 25) / gp; if (!t.qty) S.tray.splice(Number(el.dataset.i), 1); } else { t.qty += d; if (t.qty <= 0) S.tray.splice(Number(el.dataset.i), 1); } render(); },
   traySave: () => { const tray = S.tray || []; if (!tray.length) return; const slot = S.bslot || slotNow(); const date = S.bdate || todayKey();
-    const out = logItems(tray, slot, date); if (!out) return; savePlate(tray, slot); save(); S.tray = []; S.ctx = S.bback === 'log' ? { date, slot, ret: 'log' } : null; afterLog(out); },
+    const out = logItems(tray, slot, date); if (!out) return; savePlate(tray, slot); save(); S.tray = []; if (date === todayKey()) setHomeSlot(slot); S.ctx = S.bback === 'log' ? { date, slot, ret: 'log' } : null; afterLog(out); },
   bslot: (el) => { S.bslot = el.dataset.v; render(); },
   buildCreate: () => { A.addFood({ dataset: { name: (S.bq || '').trim() } }); S.af.back = 'build'; render(); },
   buildComp: () => { S.q = S.bq; S.comp = null; S.ctx = { date: S.bdate || todayKey(), slot: S.bslot || slotNow(), ret: S.bback === 'log' ? 'log' : 'today' }; go('other', { q: S.bq }); },
