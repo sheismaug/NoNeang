@@ -203,9 +203,6 @@ function ring(pct, size, stroke, col, track, over = 0) {
 const fillTile = (key, pct, col, tint) => `<span class="ic" style="width:46px;height:46px;border-radius:15px;background:linear-gradient(to top,${col} ${pct}%,${tint} ${pct}%)">${svgI(key, 28)}</span>`;
 
 /* ================= views ================= */
-/* the meal picked on Today: what the log button logs into and whose items are listed. Goes back to "now" when the time of day moves on. */
-const homeSlot = () => (S.homeSlot && S.homeSlotNow === slotNow() ? S.homeSlot : slotNow());
-const setHomeSlot = (id) => { S.homeSlot = id; S.homeSlotNow = slotNow(); };
 const slotName = (id) => SLOTS.find((x) => x.id === id).name;
 const PLUS = (px = 14) => `<svg width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="#1F1F1F" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`;
 function vToday() {
@@ -221,17 +218,15 @@ function vToday() {
     <button data-act="${COACH && COACH.week === mondayOf(k) ? 'sheet' : 'noop'}" data-type="coachWeek" aria-label="${over ? 'เกินมา ' + fmt(-rem) : 'กินได้อีก ' + fmt(rem)} kcal จาก ${fmt(goal)} · ดูงบของสัปดาห์" style="position:absolute;left:18px;top:12px;width:196px;height:196px;border:none;background:none;padding:0;border-radius:98px">${ring(over ? 0 : pct, 196, 16, col, over ? '#FFD9C7' : '#F0EEE8')}
       <span style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15"><span class="mut" style="font-size:15px">${over ? 'เกินมา' : 'กินได้อีก'}</span><b style="font-size:48px;letter-spacing:-.5px;${over ? 'color:#C2522E' : ''}">${fmt(Math.abs(rem))}</b><span class="mut" style="font-size:14px">จาก ${fmt(goal)} kcal</span></span></button>
     <div style="position:absolute;left:24px;bottom:4px;display:flex;flex-direction:column;gap:10px">${nut('chicken', 'โปรตีน', t.p, proteinTarget())}${nut('veg', 'ไฟเบอร์', t.f, FIBER)}</div></div>`;
-  return head + hero + coachCheckCard() + todayMeals(k) + todayTiles(k) + `<div style="padding:0 4px">${finishDayCard()}</div>` + nav();
+  return head + hero + coachCheckCard() + `<div style="padding:16px 16px 0"><button data-act="openBuild" class="btn" style="height:58px;border-radius:29px;font-size:18px;gap:10px"><span class="ic" style="width:28px;height:28px;border-radius:14px;background:#fff">${PLUS(13)}</span>จดมื้อ${slotName(slotNow())}</button></div>` + todayTiles(k) + `<div style="padding:24px 20px 0"><b style="font-size:18px;display:block;margin-bottom:4px">วันนี้กินอะไรไป</b>${mealList(k)}</div>` + `<div style="padding:0 4px">${finishDayCard()}</div>` + nav();
 }
-/* five meals in a row: tap = pick the meal, hold an item below and drop it on a meal = move it there */
-function todayMeals(k) {
-  const cur = homeSlot(); const es = entriesOn(k).filter((e) => e.slot === cur);
-  const strip = SLOTS.map((s) => { const on = s.id === cur; const list = entriesOn(k).filter((e) => e.slot === s.id); const sum = list.reduce((a, e) => a + e.k, 0);
-    return `<button role="radio" aria-checked="${on}" aria-label="${s.name}${list.length ? ' ' + fmt(sum) + ' kcal' : ''}" data-act="homeSlotPick" data-v="${s.id}" data-slotzone="${s.id}" style="border:none;border-radius:20px;padding:6px 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;transition:background .15s"><span class="ic" style="width:46px;height:46px;border-radius:23px;background:${on ? '#FFF3B0;box-shadow:0 0 0 2px #FFD000' : '#F6F5F1'}">${slotSvg(s.id, 24)}</span><span style="font-size:13px;font-weight:${on ? 700 : 500};color:${on ? 'var(--ink)' : 'var(--mut)'};white-space:nowrap">${s.name}</span><span style="font-size:13px;font-weight:700;height:17px">${list.length ? fmt(sum) : ''}</span></button>`; }).join('');
-  const rows = es.map((e, i) => `<button data-act="sheet" data-type="edit" data-id="${e.id}" data-drag="${e.id}" data-dragpill="1" style="-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;border:none;background:#fff;min-height:54px;padding:7px 0;display:flex;align-items:center;gap:12px;text-align:left;width:100%;${i ? 'border-top:1px solid #F0EDE5' : ''}">${iconBox(e.icon, 20, 36)}<span style="flex:1;min-width:0"><span style="font-size:15px;font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(e.name)}</span><span class="mut" style="font-size:13px">${esc(e.unitLabel)}</span></span><b style="font-size:15px">${fmt(e.k)}</b></button>`).join('');
-  return `<div style="padding:14px 16px 0"><div role="radiogroup" aria-label="เลือกมื้อ" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px">${strip}</div>
-    <button data-act="openBuild" class="btn" style="margin-top:10px;height:58px;border-radius:29px;font-size:18px;gap:10px"><span class="ic" style="width:28px;height:28px;border-radius:14px;background:#fff">${PLUS(13)}</span>จดมื้อ${slotName(cur)}</button>
-    ${es.length ? `<div data-slotzone="${cur}" style="margin-top:10px;padding:0 4px;border-radius:18px">${rows}</div>${db.movedMeal ? '' : '<div class="mut" style="font-size:13px;text-align:center;padding-top:4px">กดค้างแล้วลากไปวางที่มื้ออื่นได้</div>'}` : ''}</div>`;
+/* all five meals of a day in one list. Drag a food by its grip (or hold the row) onto another meal to move it there. */
+const GRIP = '<svg width="12" height="18" viewBox="0 0 12 18" fill="#B9B5AA" aria-hidden="true"><circle cx="3" cy="3" r="1.6"/><circle cx="9" cy="3" r="1.6"/><circle cx="3" cy="9" r="1.6"/><circle cx="9" cy="9" r="1.6"/><circle cx="3" cy="15" r="1.6"/><circle cx="9" cy="15" r="1.6"/></svg>';
+function mealList(k) {
+  return SLOTS.map((s, si) => { const es = entriesOn(k).filter((e) => e.slot === s.id); const c = costSum(es);
+    const head = `<div class="row" style="gap:10px;min-height:46px"><span style="display:flex;width:26px;justify-content:center">${slotSvg(s.id, 24)}</span><b style="font-size:16px;${es.length ? '' : 'font-weight:500;color:var(--mut)'}">${s.name}</b><span style="flex:1"></span>${c ? `<span class="mut" style="font-size:13px;white-space:nowrap">${baht(c)}</span>` : ''}${es.length ? `<b style="font-size:15px;white-space:nowrap">${fmt(es.reduce((a, e) => a + e.k, 0))}</b>` : ''}<button data-act="logAdd" data-slot="${s.id}" data-date="${k}" aria-label="เพิ่มมื้อ${s.name}" style="width:34px;height:34px;border-radius:17px;border:none;background:#F6F5F1;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0">${PLUS(13)}</button></div>`;
+    const rows = es.map((e) => `<div data-drag="${e.id}" class="food${S.moved === e.id ? ' moved' : ''}"><button data-act="sheet" data-type="edit" data-id="${e.id}" style="flex:1;min-width:0;border:none;background:none;padding:8px 0 8px 8px;display:flex;align-items:center;gap:10px;text-align:left">${iconBox(e.icon, 20, 34)}<span style="flex:1;min-width:0"><span style="font-size:15px;font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(e.name)}</span><span class="mut" style="font-size:13px">${esc(e.unitLabel)}</span></span><span style="font-size:15px">${fmt(e.k)}</span></button><span data-grip="1" aria-hidden="true" class="grip">${GRIP}</span></div>`).join('');
+    return `<div data-slotzone="${s.id}" style="${si ? 'border-top:1px solid #F0EDE5;' : ''}">${head}${rows}</div>`; }).join('');
 }
 /* the three things logged once a day */
 function todayTiles(k) {
@@ -413,12 +408,7 @@ function vLog() {
   const strip = [...Array(8)].map((_, i) => addDays(T, i - 7)).map((d) => { const on = d === k; const has = entriesOn(d).length || LOGGED(d);
     return `<button data-act="logPick" data-d="${d}" aria-label="${thDate(d)}" aria-pressed="${on}" style="flex:1;min-width:0;border:none;background:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0"><span style="font-size:12px;color:${on ? 'var(--ink)' : 'var(--mut)'};font-weight:${on ? 700 : 500};white-space:nowrap">${d === T ? 'วันนี้' : TH_DAY[parseKey(d).getDay()]}</span><span style="width:34px;height:34px;border-radius:17px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;${on ? 'background:var(--ink);color:#fff' : ''}">${parseKey(d).getDate()}</span><span style="width:6px;height:6px;border-radius:3px;background:${has ? '#FFB800' : 'transparent'}"></span></button>`; }).join('');
   const head = (title, right) => `<div class="row" style="justify-content:space-between;align-items:baseline"><b style="font-size:17px">${title}</b>${right ? `<span style="font-size:14px">${right}</span>` : ''}</div>`;
-  const plus = (act, extra, label) => `<button data-act="${act}" ${extra} aria-label="${label}" style="width:34px;height:34px;border-radius:17px;border:1.5px solid #E8E2D0;background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1F1F1F" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`;
-  const items = SLOTS.map((s, si) => { const es = entriesOn(k).filter((e) => e.slot === s.id); const sum = es.reduce((a, e) => a + e.k, 0); const c = costSum(es);
-    const row = `<div class="row" style="gap:10px;min-height:40px"><span style="display:flex;width:22px;justify-content:center">${slotSvg(s.id)}</span><b style="font-size:15px">${s.name}</b><span style="flex:1"></span>${c ? `<span class="small mut" style="white-space:nowrap">${baht(c)}</span>` : ''}${es.length ? `<span style="font-size:14px;white-space:nowrap">${fmt(sum)}</span>` : ''}${plus('logAdd', `data-slot="${s.id}"`, 'เพิ่ม' + s.name)}</div>`;
-    const rows = es.map((e) => `<button data-act="sheet" data-type="edit" data-id="${e.id}" data-drag="${e.id}" style="-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;border:none;background:var(--g);border-radius:16px;min-height:52px;padding:0 14px 0 8px;display:flex;align-items:center;gap:10px;text-align:left;width:100%">${iconBox(e.icon, 20, 34, 12)}<span style="flex:1;min-width:0"><b style="font-size:15px">${esc(e.name)}</b><span class="small mut" style="display:block">${esc(e.unitLabel)}${e.src === 'est' ? ' · ค่าประมาณ' : ''}</span></span><b style="font-size:15px">${fmt(e.k)}</b></button>`).join('');
-    return `<div data-slotzone="${s.id}" style="display:flex;flex-direction:column;gap:8px;padding:6px 0;${si ? 'border-top:1px solid #F2EEE6;' : ''}border-radius:12px;transition:background .15s">${row}${rows}</div>`; }).join('');
-  const eat = `<div class="card" style="display:flex;flex-direction:column;gap:4px">${head('กิน', `<b>${fmt(t.k)}</b> <span class="mut">/ ${fmt(goal)} kcal</span>`)}${items}${entriesOn(k).length > 1 ? '<span class="small mut" style="text-align:center;font-size:11px;margin-top:4px">กดค้างที่รายการแล้วลาก เพื่อย้ายมื้อ</span>' : ''}</div>`;
+  const eat = `<div class="card">${head('กิน', `<b>${fmt(t.k)}</b> <span class="mut">/ ${fmt(goal)} kcal</span>`)}${mealList(k)}</div>`;
   const bottom = !LOGGED(k) && entriesOn(k).length ? `<div class="grid2" style="margin:18px 16px 0;gap:8px"><button class="btn" data-act="dayDone" data-date="${k}">จดครบแล้ว ✓</button><button class="btn w" data-act="daySpecial" data-date="${k}" style="font-size:14px">${svgI('cake', 18)} วันมื้อพิเศษ</button></div>` : !LOGGED(k) && k < T ? `<div style="margin:18px 16px 0"><button class="btn w" data-act="daySpecial" data-date="${k}" style="font-size:14px;width:100%">${svgI('cake', 18)} วันมื้อพิเศษ · ไม่ได้จด</button></div>` : '';
   return `<div class="top"><div><h1>ย้อนหลัง</h1></div></div>
     <div class="card" style="display:flex;padding:6px 4px;margin-top:4px">${strip}</div>
@@ -1825,8 +1815,7 @@ const A = {
   protKg: (el) => { db.profile.protPerKg = Number(el.dataset.v); save(); renderLayer(); render(); },
   watchPct: (el) => { db.profile.watchPct = Number(el.dataset.v); save(); renderLayer(); render(); },
   openLog: (el) => { S.logDate = el.dataset.date; go('log'); },
-  homeSlotPick: (el) => { setHomeSlot(el.dataset.v); render(); },
-  openBuild: () => { S.tray = []; S.bq = ''; S.bslot = homeSlot(); S.bdate = null; S.bback = 'today'; go('build'); },
+  openBuild: () => { S.tray = []; S.bq = ''; S.bslot = slotNow(); S.bdate = null; S.bback = 'today'; go('build'); },
   partAdd: (el) => { const id = el.dataset.id; const x = recentParts(8).find((p) => p.id === id); S.tray = S.tray || []; const i = S.tray.findIndex((t) => t.foodId === id); if (i >= 0) S.tray.splice(i, 1); else if (x) S.tray.push({ foodId: id, qty: x.qty, grams: x.grams }); render(); },
   manyAdd: () => { const hit = parseMany(S.bq || '').filter((m) => m.f); hit.forEach((m) => ensureFood(m.f)); S.tray = [...(S.tray || []), ...hit.filter((m) => m.f.kind === 'sized' || nutr(m.f)).map((m) => m.t)]; S.bq = ''; render(); },
   pastPick: (el) => { const m = pastMeals().find((x) => x.date === el.dataset.d && x.slot === el.dataset.slot); if (!m) return; S.tray = m.es.map((e) => { const f = e.foodId ? resolveFood(e.foodId) : null; const same = f && (f.kind === 'sized' ? e.grams : nutr(f)); const id = same ? f.id : 'entry:' + e.id; const x = resolveFood(id); return { foodId: id, qty: x.kind === 'sized' ? 1 : same ? e.qty || 1 : entryQty(e), grams: x.kind === 'sized' ? e.grams || x.def : null }; }); closeSheet(); render(); },
@@ -1835,7 +1824,7 @@ const A = {
   trayQ: (el) => { const t = S.tray[Number(el.dataset.i)]; const f = resolveFood(t.foodId); const d = Number(el.dataset.d);
     if (f.kind === 'sized') { const st = (f.def || 100) >= 150 ? 50 : Math.max(10, Math.round((f.def || 100) / 40) * 10); t.grams = Math.max(0, Math.round((t.grams + d * st) / st) * st); if (!t.grams) S.tray.splice(Number(el.dataset.i), 1); } else if (gramsPer(f)) { const gp = gramsPer(f); t.qty = Math.max(0, Math.round((t.qty * gp + d * 25) / 25) * 25) / gp; if (!t.qty) S.tray.splice(Number(el.dataset.i), 1); } else { t.qty += d; if (t.qty <= 0) S.tray.splice(Number(el.dataset.i), 1); } render(); },
   traySave: () => { const tray = S.tray || []; if (!tray.length) return; const slot = S.bslot || slotNow(); const date = S.bdate || todayKey();
-    const out = logItems(tray, slot, date); if (!out) return; savePlate(tray, slot); save(); S.tray = []; if (date === todayKey()) setHomeSlot(slot); S.ctx = S.bback === 'log' ? { date, slot, ret: 'log' } : null; afterLog(out); },
+    const out = logItems(tray, slot, date); if (!out) return; savePlate(tray, slot); save(); S.tray = []; S.ctx = S.bback === 'log' ? { date, slot, ret: 'log' } : null; afterLog(out); },
   bslot: (el) => { S.bslot = el.dataset.v; render(); },
   buildCreate: () => { A.addFood({ dataset: { name: (S.bq || '').trim() } }); S.af.back = 'build'; render(); },
   buildComp: () => { S.q = S.bq; S.comp = null; S.ctx = { date: S.bdate || todayKey(), slot: S.bslot || slotNow(), ret: S.bback === 'log' ? 'log' : 'today' }; go('other', { q: S.bq }); },
@@ -1924,7 +1913,7 @@ const A = {
   dexStep: (el) => { const k = S.logDate || addDays(todayKey(), -1); const list = dexList(k, el.dataset.k); const w = list[list.length - 1]; if (!w) return; w.min = Math.min(300, Math.max(5, (w.min || 0) + Number(el.dataset.v))); if (w.type === 'walk') db.exPrefs.walkMin = w.min; save(); render(); },
   dexDel: (el) => { const k = S.logDate || addDays(todayKey(), -1); const ids = dexList(k, el.dataset.k).map((w) => w.id); db.workouts = db.workouts.filter((w) => !ids.includes(w.id)); save(); S.dex = null; render(); toast('ลบแล้ว'); },
   logDay: (el) => { S.logDate = addDays(S.logDate || todayKey(), Number(el.dataset.d)); render(); },
-  logAdd: (el) => { S.tray = []; S.bq = ''; S.bslot = el.dataset.slot; S.bdate = S.logDate || todayKey(); S.bback = 'log'; go('build'); },
+  logAdd: (el) => { S.tray = []; S.bq = ''; S.bslot = el.dataset.slot; S.bdate = el.dataset.date; S.bback = S.view === 'log' ? 'log' : 'today'; go('build'); },
   dayDone: (el) => markDay(el.dataset.date, 'done'),
   daySpecial: (el) => markDay(el.dataset.date, 'special'),
   dayUndo: (el) => { delete db.dayStatus[el.dataset.date]; save(); render(); },
@@ -2014,28 +2003,33 @@ function refreshResults() { const r = document.getElementById('results'); if (r)
 function download(name, text, type) { const b = new Blob([text], { type }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
 
 let dragT = null, drag = null;
-function dragEnd(ev, commit) {
+function dragStart(el, y) {
+  dragT = null; const r = el.getBoundingClientRect(); const g = el.cloneNode(true); g.classList.add('ghost');
+  Object.assign(g.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px' });
+  document.body.appendChild(g); el.classList.add('lifted'); document.body.classList.add('dragging'); if (navigator.vibrate) navigator.vibrate(20);
+  drag = { id: el.dataset.drag, el, ghost: g, dy: y - r.top, from: el.closest('[data-slotzone]').dataset.slotzone, zone: null };
+}
+function dragMove(y) {
+  drag.ghost.style.top = (y - drag.dy) + 'px';
+  const z = document.elementFromPoint(window.innerWidth / 2, y); const zone = z && z.closest('[data-slotzone]'); const id = zone ? zone.dataset.slotzone : null;
+  if (id !== drag.zone) { document.querySelectorAll('[data-slotzone]').forEach((x) => x.classList.toggle('drop', x.dataset.slotzone === id && id !== drag.from)); drag.zone = id; if (id && id !== drag.from) drag.ghost.dataset.to = 'วางที่มื้อ' + slotName(id); else delete drag.ghost.dataset.to; }
+}
+function dragEnd(commit) {
   clearTimeout(dragT); dragT = null; if (!drag) return; const d = drag; drag = null;
-  d.ghost.remove(); d.el.style.opacity = ''; document.querySelectorAll('[data-slotzone]').forEach((z) => (z.style.background = ''));
-  if (commit && d.zone && d.zone !== d.from) { const e = db.entries.find((x) => x.id === d.id); if (e) { e.slot = d.zone; e.updatedAt = new Date().toISOString(); db.movedMeal = 1; save(); render(); toast('ย้ายไปมื้อ' + SLOTS.find((x) => x.id === d.zone).name + 'แล้ว'); } }
+  d.ghost.remove(); d.el.classList.remove('lifted'); document.body.classList.remove('dragging'); document.querySelectorAll('.drop').forEach((z) => z.classList.remove('drop'));
+  if (commit && d.zone && d.zone !== d.from) { const e = db.entries.find((x) => x.id === d.id); if (e) { const to = (slot) => { e.slot = slot; e.updatedAt = new Date().toISOString(); };
+    to(d.zone); save(); S.moved = e.id; render(); S.moved = null; const nm = partName(e.name); toast('ย้าย' + (nm.length > 22 ? nm.slice(0, 22) + '…' : nm) + 'ไปมื้อ' + slotName(d.zone) + 'แล้ว', () => to(d.from)); } }
   pressed = true; setTimeout(() => { pressed = false; }, 400);
 }
-document.addEventListener('pointerdown', (ev) => { const el = ev.target.closest('[data-drag]'); if (!el) return; const sx = ev.clientX, sy = ev.clientY;
-  const zone0 = el.closest('[data-slotzone]'); clearTimeout(dragT);
-  dragT = setTimeout(() => { dragT = null; const r = el.getBoundingClientRect(); const g = el.cloneNode(true);
-    Object.assign(g.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', margin: 0, zIndex: 999, pointerEvents: 'none', transform: 'scale(1.04) rotate(-1.5deg)', boxShadow: '0 16px 36px rgba(31,31,31,.25)', transition: 'transform .12s' });
-    const pill = !!el.dataset.dragpill; if (pill) { g.innerHTML = `${el.children[0].outerHTML}<b style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${el.children[1].children[0].innerHTML}</b>`; Object.assign(g.style, { width: 'auto', maxWidth: '200px', minHeight: '48px', padding: '4px 16px 4px 6px', gap: '8px', borderRadius: '26px', border: 'none', left: sx - 60 + 'px', top: sy + 14 + 'px' }); }
-    document.body.appendChild(g); el.style.opacity = '.3'; if (navigator.vibrate) navigator.vibrate(20);
-    drag = { id: el.dataset.drag, el, ghost: g, pill, dy: pill ? -14 : sy - r.top, left: r.left, from: zone0 && zone0.dataset.slotzone, zone: null }; }, 380);
+document.addEventListener('pointerdown', (ev) => { const el = ev.target.closest('[data-drag]'); if (!el || drag) return; const sx = ev.clientX, sy = ev.clientY; clearTimeout(dragT);
+  if (ev.target.closest('[data-grip]')) { ev.preventDefault(); return dragStart(el, sy); }
+  dragT = setTimeout(() => dragStart(el, sy), 380);
   const early = (e) => { if (!dragT) return; if (Math.hypot(e.clientX - sx, e.clientY - sy) > 10) { clearTimeout(dragT); dragT = null; } };
   document.addEventListener('pointermove', early, { once: false }); setTimeout(() => document.removeEventListener('pointermove', early), 600); });
 document.addEventListener('touchmove', (ev) => { if (drag) ev.preventDefault(); }, { passive: false });
-document.addEventListener('pointermove', (ev) => { if (!drag) return; drag.ghost.style.top = (ev.clientY - drag.dy) + 'px'; if (drag.pill) drag.ghost.style.left = Math.max(6, Math.min(window.innerWidth - drag.ghost.offsetWidth - 6, ev.clientX - 60)) + 'px';
-  const z = document.elementFromPoint(drag.pill ? ev.clientX : window.innerWidth / 2, ev.clientY); const zone = z && z.closest('[data-slotzone]'); const id = zone ? zone.dataset.slotzone : null;
-  if (id !== drag.zone) { document.querySelectorAll('[data-slotzone]').forEach((x) => (x.style.background = x.dataset.slotzone === id && id !== drag.from ? '#FFF3B0' : '')); drag.zone = id; }
-  if (ev.clientY < 80) window.scrollBy(0, -12); else if (ev.clientY > window.innerHeight - 110) window.scrollBy(0, 12); });
-document.addEventListener('pointerup', (ev) => { if (dragT) { clearTimeout(dragT); dragT = null; } if (drag) dragEnd(ev, true); });
-document.addEventListener('pointercancel', (ev) => { if (dragT) { clearTimeout(dragT); dragT = null; } if (drag) dragEnd(ev, false); });
+document.addEventListener('pointermove', (ev) => { if (!drag) return; dragMove(ev.clientY); if (ev.clientY < 80) window.scrollBy(0, -12); else if (ev.clientY > window.innerHeight - 110) window.scrollBy(0, 12); });
+document.addEventListener('pointerup', () => dragEnd(true));
+document.addEventListener('pointercancel', () => dragEnd(false));
 document.addEventListener('contextmenu', (ev) => { if (ev.target.closest('[data-drag]')) ev.preventDefault(); });
 let pressT = null, pressed = false;
 document.addEventListener('pointerdown', (ev) => { const el = ev.target.closest('[data-press]'); pressed = false; if (!el) return; const sx = ev.clientX, sy = ev.clientY;
