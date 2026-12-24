@@ -621,7 +621,6 @@ function weekCostLine(days) { const today = todayKey(); const ds = days.filter((
   return `<button data-act="costOpen" data-m="${days[0]}" style="border:none;background:none;border-top:1px solid #F2EEE6;padding:12px 4px 2px;display:flex;align-items:center;gap:8px;width:100%;text-align:left;color:var(--ink)"><span style="flex:1;font-size:14px"><b>ค่ากิน ฿${fmt(c.b)}</b> <span class="mut">· ฿${fmt(c.b / dn)}/วัน</span></span>${chev('r', 16)}</button>`; }
 function sheetHtml() {
   const s = S.sheet; if (!s) return '';
-  if (s.type === 'celebrate') return celebrateHtml(s);
   const wrap = (inner, center = false) => `<div class="overlay ${center ? 'center' : ''}" data-act="overlay"><div class="${center ? 'modal' : 'sheet'}" role="dialog" aria-modal="true" data-stop="1">${center ? '' : '<span class="handle"></span>'}${inner}</div></div>`;
   const closeBtn = '<button class="back" data-act="close" aria-label="ปิด" style="width:40px;height:40px">' + xIcon + '</button>';
   if (s.type === 'rescue') return coachSheet(s, wrap, closeBtn);
@@ -962,7 +961,7 @@ function coachWeekSheet(wrap, closeBtn) {
     <button class="btn" data-act="close">โอเค</button>`);
 }
 
-/* ================= habits: streak · stickers · reward · recap ================= */
+/* ================= habits: streak · reward · recap ================= */
 const LOGGED = (k) => db.dayStatus[k] === 'done' || db.dayStatus[k] === 'special';
 /* streak = days in a row with anything logged; forgetting to tap "ครบแล้ว" must not reset it */
 function streakInfo() {
@@ -975,14 +974,6 @@ function streakInfo() {
 }
 const faceDot = (px, bg = '#FFE680') => `<span class="ic" style="width:${px}px;height:${px}px;border-radius:${px / 2}px;background:${bg}">${mascot('happy', Math.round(px * 0.84))}</span>`;
 const cakeDot = (px) => `<span class="ic" style="width:${px}px;height:${px}px;border-radius:${px / 2}px;background:#FFE8F3">${svgI('cake', Math.round(px * 0.6))}</span>`;
-function dayDot(k, px = 38) {
-  const today = todayKey(); const st = db.dayStatus[k];
-  if (st === 'special') return cakeDot(px);
-  if (st === 'done') return faceDot(px);
-  if (k === today) return `<span class="ic" style="width:${px}px;height:${px}px;border-radius:${px / 2}px;border:2.5px solid #1F1F1F;box-sizing:border-box;font-size:12px;font-weight:700">วันนี้</span>`;
-  if (k > today || k < db.profile.startDate) return `<span class="ic" style="width:${px}px;height:${px}px;font-size:13px;color:#9A9A96">${parseKey(k).getDate()}</span>`;
-  return `<span class="ic" style="width:${px}px;height:${px}px"><span style="width:10px;height:10px;border-radius:5px;background:#DDDDD8"></span></span>`;
-}
 function waistDue() { const w = bodySeries('waist'); const last = w.length ? w[w.length - 1].date : null; const t = todayKey();
   if (!last) return { due: true, first: true }; const gap = daysBetween(last, t); const mon = parseKey(t).getDay() === 1;
   return { due: gap >= 7 || (mon && last < mondayOf(t)), gap, first: false }; }
@@ -1027,52 +1018,10 @@ function todayExtras() {
 }
 function finishDayCard() {
   const k = todayKey(); const h = new Date().getHours();
-  if (LOGGED(k)) return `<div class="card row" style="margin-top:12px;background:var(--yll);box-shadow:none;gap:10px">${db.dayStatus[k] === 'special' ? cakeDot(40) : faceDot(40)}<span style="flex:1"><b style="font-size:14px">วันนี้จดครบแล้ว</b><span class="small mut" style="display:block">ได้สติกเกอร์แล้ว · กินเพิ่มก็บันทึกต่อได้</span></span></div>`;
+  if (LOGGED(k)) return `<div class="card row" style="margin-top:12px;background:var(--yll);box-shadow:none;gap:10px">${db.dayStatus[k] === 'special' ? cakeDot(40) : faceDot(40)}<span style="flex:1"><b style="font-size:14px">วันนี้จดครบแล้ว</b><span class="small mut" style="display:block">กินเพิ่มก็บันทึกต่อได้</span></span></div>`;
   if (!entriesOn(k).length || (h < 17 && h >= 4)) return '';
-  return `<div class="card" style="margin-top:12px;display:flex;flex-direction:column;gap:10px"><div class="row" style="gap:10px">${mascot('plate', 46)}<span style="flex:1"><b style="font-size:15px">วันนี้จดครบแล้วหรือยัง?</b><span class="small mut" style="display:block">กดแล้วได้สติกเกอร์</span></span></div>
+  return `<div class="card" style="margin-top:12px;display:flex;flex-direction:column;gap:10px"><div class="row" style="gap:10px">${mascot('plate', 46)}<span style="flex:1"><b style="font-size:15px">วันนี้จดครบแล้วหรือยัง?</b><span class="small mut" style="display:block">กดครบแล้ว พรุ่งนี้จะได้ไม่ถามอีก</span></span></div>
     <div class="grid2" style="gap:8px"><button class="btn" data-act="markToday" data-v="done" style="height:48px">ครบแล้ว</button><button class="btn w" data-act="markToday" data-v="special" style="height:48px;font-size:14px">${svgI('cake', 18)} วันมื้อพิเศษ</button></div></div>`;
-}
-
-/* --- celebrate --- */
-function weekRow(anchor, px = 38) {
-  const mon = mondayOf(anchor); const names = ['จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส', 'อา'];
-  return `<div class="row" style="justify-content:space-between">${[...Array(7)].map((_, i) => { const d = addDays(mon, i); return `<div style="display:flex;flex-direction:column;align-items:center;gap:4px">${dayDot(d, px)}<span style="font-size:11px;font-weight:600;color:var(--mut)">${names[i]}</span></div>`; }).join('')}</div>`;
-}
-function celebrateHtml(s) {
-  const st = streakInfo(); const special = db.dayStatus[s.date] === 'special'; const isToday = s.date === todayKey();
-  const conf = '<svg width="100%" height="100%" viewBox="0 0 390 560" preserveAspectRatio="none" style="position:absolute;inset:0" aria-hidden="true"><circle cx="350" cy="40" r="80" fill="#FFE04D"/><circle cx="20" cy="300" r="56" fill="#FFE04D"/><rect x="60" y="90" width="4" height="16" fill="#FF7A59" transform="rotate(20 62 98)"/><rect x="320" y="250" width="4" height="16" fill="#8FCB9F" transform="rotate(-30 322 258)"/><rect x="250" y="110" width="4" height="14" fill="#fff" transform="rotate(-15 252 117)"/><circle cx="300" cy="170" r="5" fill="#FF9C85"/><circle cx="80" cy="200" r="4" fill="#fff"/></svg>';
-  return `<div class="overlay center" data-act="overlay"><div class="modal" role="dialog" aria-modal="true" data-stop="1" style="background:var(--y);padding:0;overflow:hidden;position:relative">${conf}
-    <div style="position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:26px 20px 0">
-      <span style="font-size:14px;font-weight:700;background:#fff;border-radius:16px;padding:6px 14px">${special ? 'วันมื้อพิเศษ ก็นับนะ' : (isToday ? 'จดครบวันนี้แล้ว!' : 'จด' + thDate(s.date) + 'ครบแล้ว!')}</span>
-      <span class="ic" style="margin-top:8px;width:150px;height:150px;border-radius:75px;background:#fff;box-shadow:0 14px 30px rgba(160,120,0,.28);transform:rotate(-6deg)">${special ? `<span style="position:relative">${mascot('yay', 128)}<span style="position:absolute;right:-8px;bottom:0">${svgI('cake', 44)}</span></span>` : mascot('yay', 128)}</span>
-      <b style="margin-top:8px;font-size:23px">ได้สติกเกอร์อีกใบ</b>
-      <span style="font-size:13px;font-weight:600;text-align:center;line-height:1.5">นับแค่ว่าจดครบ กินเกินเป้าก็ได้นะ</span></div>
-    <div style="position:relative;margin:16px 14px 0;background:#fff;border-radius:26px;padding:14px;display:flex;flex-direction:column;gap:12px">
-      <div class="row" style="gap:10px"><span class="ic" style="width:48px;height:48px;border-radius:16px;background:#FFE6E0">${svgI('flame', 30)}</span><span style="flex:1"><b style="font-size:22px;display:block;line-height:1.1">${st.cur} วันติด</b><span class="small mut">${st.cur >= st.best ? 'สถิติใหม่ของเธอ!' : 'ยาวสุด ' + st.best + ' วัน · อีก ' + (st.best - st.cur + 1) + ' วันทำลายสถิติ'}</span></span></div>
-      ${weekRow(s.date, 36)}</div>
-    <div class="grid2" style="position:relative;margin:14px 14px 18px;gap:10px"><button class="btn" data-act="celebSheet" style="background:rgba(255,255,255,.55);box-shadow:none">ดูแผ่นสติกเกอร์</button><button class="btn" data-act="close" style="background:#fff">เก็บเลย</button></div>
-  </div></div>`;
-}
-
-/* --- sticker month --- */
-function vStickers() {
-  const today = todayKey(); const ym = S.mon || today.slice(0, 7); const [Y, M] = ym.split('-').map(Number);
-  const first = `${ym}-01`; const nDays = new Date(Y, M, 0).getDate(); const off = (parseKey(first).getDay() + 6) % 7;
-  const cells = [...Array(off)].map(() => '<span></span>').join('') + [...Array(nDays)].map((_, i) => { const d = `${ym}-${pad(i + 1)}`; const past = d < today && d >= db.profile.startDate;
-    return `<div style="display:flex;flex-direction:column;align-items:center;gap:1px">${dayDot(d, 38)}<span style="font-size:10px;color:var(--mut)">${past || LOGGED(d) ? i + 1 : '&#160;'}</span></div>`; }).join('');
-  const inMon = Object.keys(db.dayStatus).filter((d) => d.startsWith(ym));
-  const logged = inMon.filter(LOGGED).length; const special = inMon.filter((d) => db.dayStatus[d] === 'special').length; const st = streakInfo();
-  const prevYm = (() => { const d = new Date(Y, M - 2, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); })(); const nextYm = (() => { const d = new Date(Y, M, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); })();
-  const canPrev = prevYm >= db.profile.startDate.slice(0, 7); const canNext = nextYm <= today.slice(0, 7);
-  const tile = (bg, ic, v, l) => `<div style="background:${bg};border-radius:20px;padding:10px 12px;display:flex;flex-direction:column;gap:2px"><span class="ic" style="width:30px;height:30px;border-radius:15px;background:#fff">${ic}</span><b style="font-size:20px">${v}</b><span style="font-size:11px;color:var(--mut)">${l}</span></div>`;
-  return topBar('สติกเกอร์ ' + TH_MON[M - 1], 'จดครบ 1 วัน = สติกเกอร์ 1 ใบ', 'today') +
-    `<div class="grid3" style="margin:4px 16px 0;gap:8px">${tile('#FFF3B0', mascot('happy', 26), logged, 'วันที่จดครบ')}${tile('#FFE6E0', svgI('flame', 20), st.best, 'ติดยาวสุด')}${tile('#FFE8F3', svgI('cake', 18), special, 'วันมื้อพิเศษ')}</div>
-    <div class="card" style="padding:12px 8px 14px;display:flex;flex-direction:column;gap:10px">
-      <div class="row" style="padding:0 6px"><button class="back" data-act="mon" data-v="${prevYm}" ${canPrev ? '' : 'disabled style="opacity:.3"'} aria-label="เดือนก่อน" style="width:36px;height:36px">${chev('l', 16)}</button><b style="flex:1;text-align:center">${TH_MON[M - 1]} ${Y + 543}</b><button class="back" data-act="mon" data-v="${nextYm}" ${canNext ? '' : 'disabled style="opacity:.3"'} aria-label="เดือนถัดไป" style="width:36px;height:36px">${chev('r', 16)}</button></div>
-      <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));font-size:12px;font-weight:700;color:var(--mut);text-align:center">${['จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส', 'อา'].map((x) => `<span>${x}</span>`).join('')}</div>
-      <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:8px">${cells}</div></div>
-    ${rewardMini()}
-    <div class="row small mut" style="margin:12px 22px 0;gap:14px;font-size:12px;flex-wrap:wrap"><span class="row" style="gap:5px">${faceDot(18)}จดครบ</span><span class="row" style="gap:5px">${cakeDot(18)}มื้อพิเศษ</span><span class="row" style="gap:5px"><span style="width:9px;height:9px;border-radius:5px;background:#DDDDD8"></span>ยังไม่ได้กดครบ</span></div>` + nav();
 }
 
 /* --- reward --- */
@@ -1109,7 +1058,7 @@ function vReward() {
   const done = (db.rewards || []).filter((x) => x.status === 'done');
   const typeBtn = (k) => { const t = RW_TYPES[k]; const on = f.type === k; return `<button data-act="rwType" data-v="${k}" style="border:none;border-radius:20px;padding:10px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;background:${on ? '#FFD000' : 'var(--g)'};font-weight:${on ? 700 : 500}">${svgI(t.icon, 26)}${t.name}</button>`; };
   const iconBtn = ([k, l]) => `<button data-act="rwIcon" data-v="${k}" style="border:none;border-radius:18px;padding:8px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;background:${f.icon === k ? '#fff;box-shadow:0 0 0 3px #FFD000' : 'var(--g)'}">${svgI(k, 28)}${l}</button>`;
-  return topBar('รางวัลของฉัน', '', S.rwBack || 'stickers') + cur +
+  return topBar('รางวัลของฉัน', '', S.rwBack || 'today') + cur +
     `<div class="h2" style="margin-top:18px">${r ? 'เปลี่ยนรางวัล' : 'ตั้งรางวัลใหม่'}</div>
     <div style="margin:0 16px;display:flex;flex-direction:column;gap:8px"><b style="font-size:13px">1 · เป้า</b>
       <div class="grid3" style="gap:8px">${Object.keys(RW_TYPES).map(typeBtn).join('')}</div>
@@ -1759,7 +1708,7 @@ function render() {
   let html = '';
   document.body.classList.toggle('vacay', !!(db && db.profile && breakOn()));
   if (!db) html = vOnboard();
-  else html = ({ today: vToday, suggest: vSuggest, pick: vPick, other: vOther, addfood: vAddFood, log: vLog, week: vWeek, weighin: vWeighIn, me: vMe, stickers: vStickers, reward: vReward, recap: vRecap, browse: vBrowse, build: vBuild }[S.view] || vToday)();
+  else html = ({ today: vToday, suggest: vSuggest, pick: vPick, other: vOther, addfood: vAddFood, log: vLog, week: vWeek, weighin: vWeighIn, me: vMe, reward: vReward, recap: vRecap, browse: vBrowse, build: vBuild }[S.view] || vToday)();
   app.innerHTML = html; renderLayer(); renderToast();
   // the iPhone status bar takes the page background, so match it to whatever is at the top of this page
   const hero = document.querySelector('#app .hero'); const bar = hero && hero.getBoundingClientRect().top + window.scrollY < 4 ? getComputedStyle(hero).backgroundColor : '#FFFFFF';
@@ -1950,9 +1899,7 @@ const A = {
   daySpecial: (el) => markDay(el.dataset.date, 'special'),
   dayUndo: (el) => { delete db.dayStatus[el.dataset.date]; save(); render(); },
   markToday: (el) => markDay(todayKey(), el.dataset.v),
-  celebSheet: () => { S.sheet = null; S.mon = null; go('stickers'); },
   sameLog: () => { const sm = sameAsYesterday(); if (!sm) return; const out = sm.es.map((e) => { const f = foodById(e.foodId) || { id: e.foodId, name: e.name, icon: e.icon, cat: e.cat, kind: 'item', unit: '' }; const ne = addEntry(f, { n: { k: e.k, p: e.p, f: e.f }, qty: e.qty, grams: e.grams, slot: sm.slot, date: todayKey(), src: e.src }); if (ne) ne.unitLabel = e.unitLabel; return ne; }).filter(Boolean); save(); afterLog(out); },
-  mon: (el) => { S.mon = el.dataset.v; render(); },
   grp: (el) => { S.grp = el.dataset.v; render(); },
   dbLog: (el) => { let f = foodById(el.dataset.id); if (!f) { const d = FOOD_DB.find((x) => x.id === el.dataset.id); f = { ...JSON.parse(JSON.stringify(d)), addon: false, userId: db.userId }; db.foods.push(f); save(); } A.quickLog({ dataset: { id: f.id } }); },
   rwType: (el) => { S.rw.type = el.dataset.v; S.rw.target = RW_TYPES[el.dataset.v].def; render(); },
@@ -2118,7 +2065,7 @@ else {
 render();
 if (window.__fixSave) setTimeout(() => { try { save(); } catch (e) {} }, 300);
 if ((typeof Cloud !== 'undefined')) Cloud.init();
-const APP_VER = 'v55';
+const APP_VER = 'v56';
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   const had = !!navigator.serviceWorker.controller; let reloaded = false;
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {

@@ -101,7 +101,7 @@ const Cloud = {
   adopt(remote) {
     db = remote; db.rewards = db.rewards || []; db.seenRecap = db.seenRecap || {};
     try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {}
-    if (typeof S !== 'undefined') { if (!['today', 'week', 'me', 'log', 'stickers', 'reward', 'recap'].includes(S.view)) S.view = 'today'; render(); }
+    if (typeof S !== 'undefined') { if (!['today', 'week', 'me', 'log', 'reward', 'recap'].includes(S.view)) S.view = 'today'; render(); }
   },
   widgetScript() {
     const c = window.NONEANG_CLOUD; const base = location.origin + location.pathname.replace(/[^/]*$/, '') + 'w/';
@@ -200,7 +200,7 @@ else {
   else if (left <= 60 || (need === 0 && left < 150)) state = 'near';
   else if (!(d.sug && d.sug.items && d.sug.items.length)) state = 'more';
   const MSG = { empty: ['ยังไม่ได้จดวันนี้', 'กินอะไรแล้ว\nเปิดแอปจดเลย', 'mascot-wave'],
-    logged: ['วันนี้จดครบแล้ว', 'เก่งมาก\nได้สติกเกอร์แล้ว', 'mascot-yay'],
+    logged: ['วันนี้จดครบแล้ว', 'เก่งมาก\nกินเพิ่มก็จดต่อได้', 'mascot-yay'],
     near: ['เกือบครบเป้าแล้ว', 'ก่อนนอนเปิดแอป\nกดปุ่ม “ครบแล้ว”', evening ? 'mascot-sleepy' : 'mascot-happy'],
     more: ['ยังกินได้อีก', 'เปิดแอปดูว่า\nเติมอะไรดี', 'mascot-wave'] };
   if (fam === 'small') {
