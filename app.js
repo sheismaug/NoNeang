@@ -72,8 +72,18 @@ function totals(k) { return entriesOn(k).reduce((a, e) => ({ k: a.k + e.k, p: a.
 const foodById = (id) => db.foods.find((f) => f.id === id);
 /* ---- prices: baht per 1 unit of a food (per 100 g when it is weighed). db.prices = what Cheese typed (wins), PRICES (prices.js) = Claude's table from receipts / estimates (e = estimate, shown with ≈) ---- */
 const priceKey = (e) => e.foodId || e.name;
+/* what Cheese really paid, sent from KANN's grocery log (table noneang_prices, cloud.js): BUYS = {name: {a: baht paid, g: grams per pack or null, q: packs or pieces, d: date}}.
+   A buy prices every food with the same base name: "กระเจี๊ยบ" covers กระเจี๊ยบเวฟ and กระเจี๊ยบเวฟ 200 g. Raw rice weighs about 2.5 times more once cooked. */
+let BUYS = {}; try { BUYS = JSON.parse(localStorage.getItem('noneang.buys')) || {}; } catch (e) {}
+const buyBase = (n) => String(n || '').toLowerCase().replace(/[\d.,]+\s*(g|กรัม|ml|kg|กก)(?![a-zก-๙])\.?|เวฟ|ต้ม|ลวก|นึ่ง|หุงเอง|สุก|สด|แช่แข็ง|[()]/g, ' ').replace(/\s+/g, ' ').trim();
+function buyFor(id, name) {
+  const f = id ? foodById(id) : null; const full = (f && f.name) || name; const b = full && BUYS[buyBase(full)]; if (!b || !(b.a > 0) || !(b.q > 0)) return null;
+  if (!(b.g > 0)) return f && f.kind !== 'sized' && !/\d\s*(g|กรัม)(?![a-zก-๙])/i.test(full) ? { b: b.a / b.q, s: 'KANN' } : null;
+  const per = b.a / (b.g * b.q) / (/^ข้าว/.test(full) && /หุง|สวย|สุก|\/|ถ้วย/.test(full) ? 2.5 : 1);
+  if (f && f.kind === 'sized') return { b: per * 100, s: 'KANN' };
+  const m = full.match(/([\d.]+)\s*(?:g|กรัม)(?![a-zก-๙])/i); return m ? { b: per * +m[1], s: 'KANN' } : null; }
 function priceFor(id, name) { const mine = db.prices || {}; const T = typeof PRICES === 'undefined' ? {} : PRICES;
-  const x = (id && mine[id]) || (name && mine[name]) || (id && T[id]) || (name && T[name]); return x && x.b > 0 ? x : null; }
+  const x = (id && mine[id]) || (name && mine[name]) || buyFor(id, name) || (id && T[id]) || (name && T[name]); return x && x.b > 0 ? x : null; }
 function priceBase(e) { const f = e.foodId ? resolveFood(e.foodId) : null;
   if (f && f.raw) return { mult: f.price1 * (f.kind === 'sized' ? (e.grams || f.def) / 100 : e.qty || 1), unit: e.unitLabel || f.unit };
   if (f && f.kind === 'sized') return { mult: (e.grams || f.def || 100) / 100, unit: '100 g' };

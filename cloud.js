@@ -88,9 +88,16 @@ const Cloud = {
       else if (!lAt || rAt > lAt) this.adopt(remote);
       else if (lAt > rAt) await this.push();
       this.lastSync = new Date(); this.state = 'ok';
-      this.pullCoach();
+      this.pullCoach(); this.pullBuys();
     } catch (e) { this.state = navigator.onLine === false ? 'offline' : 'error'; this.err = e && e.message; }
     this.refreshUi();
+  },
+  /* prices of groceries logged in KANN; read only */
+  async pullBuys() {
+    try { const { data, error } = await this.sb.from('noneang_prices').select('buys').eq('user_id', this.user.id).maybeSingle();
+      if (error || !data || !data.buys || typeof data.buys !== 'object') return; const old = JSON.stringify(BUYS), now = JSON.stringify(data.buys); if (old === now) return; BUYS = data.buys;
+      try { localStorage.setItem('noneang.buys', now); } catch (e) {}
+      this.queue(); if (typeof S !== 'undefined' && ['today', 'log', 'week'].includes(S.view) && !S.sheet) render(); } catch (e) {}
   },
   async pullCoach() {
     try { const { data, error } = await this.sb.from('noneang_coach').select('plan, updated_at').eq('user_id', this.user.id).maybeSingle();
